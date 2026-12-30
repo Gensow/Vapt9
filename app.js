@@ -2,6 +2,7 @@ import {
   createGame, dispatch, getPlayerView, calculatePlayerRoundScore,
   DIGITAL_SEGMENTS, COLOR_GROUP, CARD_DEFS,
 } from './vapt9-engine.js';
+import { retainPreviousRoundLogs } from './log-utils.js';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = {
@@ -46,8 +47,8 @@ function cardMarkup(card, compact=false) {
 function statusText(status) {
   return ({playing:'PLAYING',stayed:'STAY',busted:'BURST',waiting:'WAITING'})[status] || status.toUpperCase();
 }
-function pushLog(text, tone='') {
-  logItems.unshift({text,tone,time:new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})});
+function pushLog(text, tone='', round=game?.round ?? 1) {
+  logItems.unshift({text,tone,round,time:new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})});
   logItems = logItems.slice(0,80);
   renderLog();
 }
@@ -126,7 +127,7 @@ function renderPlayers() {
   $('drawCountBottom').textContent = view.drawCount;
   $('trashCountBottom').textContent = view.trashCount;
   $('deckRemainingLabel').textContent = `${view.drawCount} CARDS`;
-  $('roundEyebrow').textContent = `ROUND ${String(view.round).padStart(2,'0')}`;
+  $('roundDeckLabel').textContent = `ROUND ${String(view.round).padStart(2,'0')}`;
   const isChoice = !!view.pendingChoice && view.canResolveChoice;
   const activeName = isChoice ? playerName(view.pendingChoice.playerId) : playerName(view.currentPlayerId);
   if (view.phase==='finished') $('turnStatus').textContent = 'ゲーム終了';
@@ -216,8 +217,17 @@ function renderRoundResults() {
     <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
     ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button" type="button">次のラウンドへ →</button></div>`}`;
   const next=$('nextRoundBtn');
-  if(next) next.addEventListener('click',()=>runAction(game.hostId,{type:'NEXT_ROUND'}));
+  if(next) next.addEventListener('click',nextRound);
 }
+function nextRound() {
+  if (!game || game.phase !== 'betweenRounds') return;
+  // Keep only the immediately preceding round in the history when advancing.
+  const previousRound = game.round;
+  logItems = retainPreviousRoundLogs(logItems, previousRound);
+  renderLog();
+  runAction(game.hostId, { type: 'NEXT_ROUND' });
+}
+
 function render() {
   if (!game) return;
   $('lobbyScreen').classList.add('hidden');
@@ -230,7 +240,7 @@ function render() {
 function updateLogFromEvents(events) {
   for (const event of events) {
     const text=eventToText(event);
-    if(text) pushLog(text,event.type==='PLAYER_BURST'?'bad':event.type==='VAPT9_SUCCESS'||event.type==='GAME_FINISHED'?'good':'');
+    if(text) pushLog(text,event.type==='PLAYER_BURST'?'bad':event.type==='VAPT9_SUCCESS'||event.type==='GAME_FINISHED'?'good':'',Number.isInteger(event.round)?event.round:(game?.round??1));
   }
 }
 function runAction(playerId, action) {
