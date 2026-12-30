@@ -10,7 +10,7 @@
  * - `colorGroup` is presentation metadata and never affects game rules.
  */
 
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.3.0";
 export const TARGET_SCORE = 251;
 export const MIN_PLAYERS = 2;
 export const RECOMMENDED_MIN_PLAYERS = 3;
@@ -301,7 +301,8 @@ function getEffectTargets(state, ownerId, face) {
   return state.players
     .filter((player) => player.roundStatus === "playing")
     .filter((player) => face !== "4" || player.id !== ownerId)
-    .map((player) => ({ id: player.id, name: player.name }));
+    .map((player) => ({ id: player.id, name: player.name }))
+    .sort((a, b) => turnDistanceFrom(state, ownerId, a.id) - turnDistanceFrom(state, ownerId, b.id));
 }
 
 function beginBatch(state, actorId, count, kind, ctx) {
@@ -333,9 +334,25 @@ function completeBatch(state, ctx) {
     flippedCount: batch.revealedCount,
     kind: batch.kind,
   });
-  // Effects from this batch are resolved in reveal order, before effects that
-  // were waiting from an outer batch (depth-first resolution).
-  state.flow.effects = effects.concat(state.flow.effects);
+
+  // Each completed flip batch becomes one effect group. Child groups are
+  // appended to the queue and cannot interrupt the group that caused them.
+  // This is breadth-first resolution: finish the earlier player's effects
+  // before processing effects acquired by players forced to flip later.
+  if (effects.length > 0) {
+    state.flow.effectGroups.push({
+      actorId: batch.actorId,
+      effects,
+      nextEffectIndex: 0,
+      forcedActions: [],
+      forcedActionsSorted: false,
+    });
+    emit(ctx, "EFFECT_GROUP_QUEUED", {
+      actorId: batch.actorId,
+      effectCount: effects.length,
+      batchKind: batch.kind,
+    });
+  }
   processEffectQueue(state, ctx);
 }
 
@@ -452,86 +469,158 @@ function preparePeek(state, player, ctx) {
   emit(ctx, "CARD_PEEKED", { playerId: player.id });
 }
 
+function turnDistanceFrom(state, sourcePlayerId, targetPlayerId) {
+  const sourceIndex = state.players.findIndex((player) => player.id === sourcePlayerId);
+  const targetIndex = state.players.findIndex((player) => player.id === targetPlayerId);
+  if (sourceIndex < 0 || targetIndex < 0) return Number.MAX_SAFE_INTEGER;
+  const distance = (targetIndex - sourceIndex + state.players.length) % state.players.length;
+  // A self-target is considered after the other seats when sorting clockwise.
+  return distance === 0 ? state.players.length : distance;
+}
+
 function processEffectQueue(state, ctx) {
   if (!state.flow || state.pendingChoice || state.flow.batch) return;
   if (state.roundEndRequested) {
-    // Vapt9 is an immediate round-ending condition. No queued acquisition
-    // effects are allowed to initiate additional play after success.
-    state.flow.effects = [];
+    // Vapt9 ends the round immediately; no queued effect may start further play.
+    state.flow.effectGroups = [];
+    state.flow.activeEffectGroup = null;
     completeTurn(state, ctx);
     return;
   }
 
-  while (state.flow.effects.length > 0 && !state.pendingChoice) {
-    const effect = state.flow.effects.shift();
-    const owner = getPlayer(state, effect.playerId);
-
-    // The card must still be in the owner's hand when its acquisition effect
-    // is resolved. For example, a player who has already burst has lost it.
-    if (!playerHasCardId(owner, effect.cardId)) {
-      emit(ctx, "ACQUISITION_EFFECT_SKIPPED", {
-        playerId: owner.id,
-        cardId: effect.cardId,
-        face: effect.face,
-      });
-      continue;
+  while (state.flow && !state.pendingChoice && !state.flow.batch) {
+    if (!state.flow.activeEffectGroup) {
+      state.flow.activeEffectGroup = state.flow.effectGroups.shift() ?? null;
     }
 
-    if (effect.face === "C") {
-      owner.peekNext = true;
-      emit(ctx, "C_PEEK_ARMED", { playerId: owner.id, cardId: effect.cardId });
-      continue;
-    }
-
-    if (effect.face === "1") {
-      const options = findExchangeOptions(state, owner.id);
-      if (options.length === 0) {
-        // Fallback assumption: if no legal exchange exists, the player keeps 1.
-        emit(ctx, "CARD_1_NO_EXCHANGE_AVAILABLE", { playerId: owner.id });
-        continue;
-      }
-      state.pendingChoice = {
-        kind: "exchange",
-        playerId: owner.id,
-        sourceCardId: effect.cardId,
-        options,
-      };
-      emit(ctx, "CHOICE_REQUIRED", {
-        kind: "exchange",
-        playerId: owner.id,
-        options,
-      });
+    const group = state.flow.activeEffectGroup;
+    if (!group) {
+      completeTurn(state, ctx);
       return;
     }
 
-    if (effect.face === "4" || effect.face === "7" || effect.face === "F") {
-      const options = getEffectTargets(state, owner.id, effect.face);
-      if (options.length === 0) {
-        emit(ctx, "CARD_EFFECT_NO_TARGET", {
+    // First resolve every acquisition effect that came from this player's
+    // completed batch. 7/F target choices are collected but their flip batches
+    // are deferred until all effects in this group have been processed.
+    if (group.nextEffectIndex < group.effects.length) {
+      const effect = group.effects[group.nextEffectIndex++];
+      const owner = getPlayer(state, effect.playerId);
+
+      if (!playerHasCardId(owner, effect.cardId)) {
+        emit(ctx, "ACQUISITION_EFFECT_SKIPPED", {
           playerId: owner.id,
+          cardId: effect.cardId,
           face: effect.face,
         });
         continue;
       }
-      state.pendingChoice = {
-        kind: "target",
-        playerId: owner.id,
-        sourceCardId: effect.cardId,
-        face: effect.face,
-        options,
-      };
-      emit(ctx, "CHOICE_REQUIRED", {
-        kind: "target",
-        playerId: owner.id,
-        face: effect.face,
-        options,
+
+      if (effect.face === "C") {
+        owner.peekNext = true;
+        emit(ctx, "C_PEEK_ARMED", { playerId: owner.id, cardId: effect.cardId });
+        continue;
+      }
+
+      if (effect.face === "1") {
+        const options = findExchangeOptions(state, owner.id);
+        if (options.length === 0) {
+          emit(ctx, "CARD_1_NO_EXCHANGE_AVAILABLE", { playerId: owner.id });
+          continue;
+        }
+        state.pendingChoice = {
+          kind: "exchange",
+          playerId: owner.id,
+          sourceCardId: effect.cardId,
+          options,
+        };
+        emit(ctx, "CHOICE_REQUIRED", {
+          kind: "exchange",
+          playerId: owner.id,
+          options,
+        });
+        return;
+      }
+
+      if (effect.face === "4" || effect.face === "7" || effect.face === "F") {
+        const options = getEffectTargets(state, owner.id, effect.face);
+        if (options.length === 0) {
+          emit(ctx, "CARD_EFFECT_NO_TARGET", {
+            playerId: owner.id,
+            face: effect.face,
+          });
+          continue;
+        }
+        state.pendingChoice = {
+          kind: "target",
+          playerId: owner.id,
+          sourceCardId: effect.cardId,
+          face: effect.face,
+          options,
+        };
+        emit(ctx, "CHOICE_REQUIRED", {
+          kind: "target",
+          playerId: owner.id,
+          face: effect.face,
+          options,
+        });
+        return;
+      }
+      continue;
+    }
+
+    // Once the group has no more acquisition effects to resolve, process its
+    // queued 7/F target batches. If several targets were selected, process
+    // them clockwise from the player who revealed those 7/F cards.
+    if (group.forcedActions.length > 0) {
+      if (!group.forcedActionsSorted) {
+        group.forcedActions.sort((a, b) =>
+          turnDistanceFrom(state, group.actorId, a.targetId) -
+          turnDistanceFrom(state, group.actorId, b.targetId) || a.sequence - b.sequence
+        );
+        group.forcedActionsSorted = true;
+      }
+
+      const forcedAction = group.forcedActions.shift();
+      const source = getPlayer(state, forcedAction.sourcePlayerId);
+      const target = getPlayer(state, forcedAction.targetId);
+      if (!playerHasCardId(source, forcedAction.sourceCardId)) {
+        emit(ctx, "FORCED_FLIP_SKIPPED", {
+          sourcePlayerId: forcedAction.sourcePlayerId,
+          targetPlayerId: forcedAction.targetId,
+          face: forcedAction.face,
+          reason: "source-card-no-longer-owned",
+        });
+        continue;
+      }
+      if (target.roundStatus !== "playing") {
+        emit(ctx, "FORCED_FLIP_SKIPPED", {
+          sourcePlayerId: forcedAction.sourcePlayerId,
+          targetPlayerId: forcedAction.targetId,
+          face: forcedAction.face,
+          reason: target.roundStatus,
+        });
+        continue;
+      }
+
+      emit(ctx, "FORCED_FLIP_ORDERED", {
+        sourcePlayerId: forcedAction.sourcePlayerId,
+        targetPlayerId: forcedAction.targetId,
+        face: forcedAction.face,
+        turnDistance: turnDistanceFrom(state, group.actorId, forcedAction.targetId),
       });
+      beginBatch(
+        state,
+        forcedAction.targetId,
+        forcedAction.count,
+        forcedAction.kind,
+        ctx,
+      );
       return;
     }
-  }
 
-  if (!state.pendingChoice && state.flow && !state.flow.batch && state.flow.effects.length === 0) {
-    completeTurn(state, ctx);
+    // This group is fully resolved. Only now may effects from later forced
+    // players' batches begin.
+    state.flow.activeEffectGroup = null;
   }
 }
 
@@ -580,7 +669,25 @@ function resolveTarget(state, playerId, targetId, ctx) {
   }
 
   const count = pending.face === "7" ? 3 : 1;
-  beginBatch(state, targetId, count, pending.face === "7" ? "card-7" : "card-F", ctx);
+  const group = state.flow?.activeEffectGroup;
+  if (!group) fail("INVALID_EFFECT_GROUP", "The forced-flip effect has no active effect group.");
+  group.forcedActions.push({
+    sourcePlayerId: playerId,
+    sourceCardId: pending.sourceCardId,
+    face: pending.face,
+    targetId,
+    count,
+    kind: pending.face === "7" ? "card-7" : "card-F",
+    sequence: group.forcedActions.length,
+  });
+  emit(ctx, "FORCED_FLIP_QUEUED", {
+    sourcePlayerId: playerId,
+    sourceCardId: pending.sourceCardId,
+    face: pending.face,
+    targetPlayerId: targetId,
+    count,
+  });
+  processEffectQueue(state, ctx);
 }
 
 function resolveExchange(state, playerId, targetId, cardId, ctx) {
@@ -858,7 +965,7 @@ export function dispatch(stateInput, playerId, action) {
       const player = getPlayer(state, playerId);
       if (player.roundStatus !== "playing") fail("PLAYER_NOT_ACTIVE", "You cannot flip after staying or bursting.");
       player.peekedCardId = null;
-      state.flow = { turnOwnerId: playerId, effects: [], batch: null };
+      state.flow = { turnOwnerId: playerId, effectGroups: [], activeEffectGroup: null, batch: null };
       beginBatch(state, playerId, 1, "normal", ctx);
       if (state.pendingChoice?.kind === "alias" && action.as) {
         resolveAlias(state, playerId, action.as, ctx);
@@ -971,7 +1078,7 @@ export function getPlayerView(state, viewerId) {
         remaining: state.flow.batch.remaining,
         kind: state.flow.batch.kind,
       } : null,
-      effectsRemaining: state.flow.effects.length,
+      effectsRemaining: (state.flow.activeEffectGroup?.effects.length ?? 0) - (state.flow.activeEffectGroup?.nextEffectIndex ?? 0) + state.flow.effectGroups.reduce((sum, group) => sum + group.effects.length, 0) + (state.flow.activeEffectGroup?.forcedActions.length ?? 0),
     } : null,
     roundResults: clone(state.roundResults),
     winnerIds: [...state.winnerIds],

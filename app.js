@@ -40,7 +40,7 @@ function cardMarkup(card, compact=false) {
   const face = card.displayFace || card.declaredAs || card.face;
   const color = colorFor(face);
   const points = card.points ?? CARD_DEFS[face]?.points ?? 0;
-  if (compact) return `<div class="mini-card" title="${escapeHtml(face)} / ${points}点" style="--card-color:${color}">${svgFor(face,'mini-digit')}<span class="card-points">${points}</span></div>`;
+  if (compact) return `<div class="mini-card-item" title="${escapeHtml(face)} / ${points}点"><div class="mini-card" style="--card-color:${color}">${svgFor(face,'mini-digit')}</div><span class="mini-card-points">${points} PT</span></div>`;
   return `<div class="choice-card" style="--card-color:${color}">${svgFor(face)}<b>${escapeHtml(face)}</b><small>${points} PT</small></div>`;
 }
 function statusText(status) {
@@ -78,6 +78,9 @@ function eventToText(event) {
     case 'CARD_EXCHANGED': return `${playerName(event.sourcePlayerId)}と${playerName(event.targetPlayerId)}がカードを交換。`;
     case 'FLIP_BATCH_STARTED': return `${actor}に${event.count}枚の強制フリップ。`;
     case 'FLIP_BATCH_COMPLETED': return `${actor}の強制フリップが終了（${event.flippedCount}枚）。`;
+    case 'FORCED_FLIP_QUEUED': return `${playerName(event.sourcePlayerId)}のカード${event.face}：${playerName(event.targetPlayerId)}への強制フリップを予約。`;
+    case 'FORCED_FLIP_ORDERED': return `${playerName(event.targetPlayerId)}への強制フリップを順番に開始。`;
+    case 'FORCED_FLIP_SKIPPED': return `${playerName(event.targetPlayerId)}への強制フリップは対象条件を満たさずスキップ。`;
     case 'CARD_PEEKED': return `${actor}がCの効果で山札の一番上を確認。`;
     case 'C_PEEK_ARMED': return `${actor}は次の通常ターンに山札を確認できます。`;
     case 'VAPT9_SUCCESS': return `${actor}がヴァプチ9達成！ +20点。`;
