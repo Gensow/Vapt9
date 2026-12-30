@@ -40,8 +40,8 @@ function cardMarkup(card, compact=false) {
   const face = card.displayFace || card.declaredAs || card.face;
   const color = colorFor(face);
   const points = card.points ?? CARD_DEFS[face]?.points ?? 0;
-  if (compact) return `<div class="mini-card-item" title="${escapeHtml(face)} / ${points}点"><div class="mini-card" style="--card-color:${color}">${svgFor(face,'mini-digit')}</div><span class="mini-card-points">${points} PT</span></div>`;
-  return `<div class="choice-card" style="--card-color:${color}">${svgFor(face)}<b>${escapeHtml(face)}</b><small>${points} PT</small></div>`;
+  if (compact) return `<div class="mini-card-item" title="${escapeHtml(face)} / ${points}点"><div class="mini-card" style="--card-color:${color}">${svgFor(face,'mini-digit')}</div><span class="mini-card-points">${points}p</span></div>`;
+  return `<div class="choice-card" style="--card-color:${color}">${svgFor(face)}<b>${escapeHtml(face)}</b><small>${points}p</small></div>`;
 }
 function statusText(status) {
   return ({playing:'PLAYING',stayed:'STAY',busted:'BURST',waiting:'WAITING'})[status] || status.toUpperCase();
@@ -164,7 +164,7 @@ function renderChoices() {
     if (choice.kind==='alias') {
       title='数字の表記を選択';
       description=`${choice.card.face}のカードを、どちらの数字として獲得しますか？`;
-      options=choice.options.map(value=>`<button class="choice-option" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points} PT</small></button>`).join('');
+      options=choice.options.map(value=>`<button class="choice-option" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points}p</small></button>`).join('');
     } else if (choice.kind==='target') {
       title=`カード${choice.face}：対象を選択`;
       description=choice.face==='4'?'強制ステイさせるプレイヤーを選んでください。':`強制フリップさせるプレイヤーを選んでください。自分自身も指定できます。`;
@@ -172,7 +172,7 @@ function renderChoices() {
     } else if (choice.kind==='exchange') {
       title='カード1：交換先を選択';
       description='相手のカードを1枚選んで、自分のカード1と交換します。獲得時効果は再発動しません。';
-      options=choice.options.map(option=>`<button class="choice-option exchange-option" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points} PT · 表記は変更されません</small></button>`).join('');
+      options=choice.options.map(option=>`<button class="choice-option exchange-option" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p · 表記は変更されません</small></button>`).join('');
     }
     $('actionTitle').textContent=title;
     $('actionDescription').textContent=description;

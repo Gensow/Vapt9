@@ -15,7 +15,7 @@
         <span class="brand-word">VAPT<span>9</span></span>
       </a>
       <div class="topbar-right">
-        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.2.0</b></span>
+        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.3.0</b></span>
         <button id="restartBtn" class="ghost-button hidden" type="button">ゲームをリセット</button>
       </div>
     </header>
@@ -24,7 +24,7 @@
       <section id="lobbyScreen" class="lobby-screen">
         <div class="hero-copy">
           <p class="eyebrow">DIGITAL PUSH YOUR LUCK</p>
-          <h1>欲張るか、<span>止めるか。</span></h1>
+          <h1>限界まで、<span>突き進め。</span></h1>
           <p class="hero-description">1枚ずつめくり、数字を集める。重複すればバースト。<br>250点を超えて、勝利を掴め。</p>
         </div>
         <div class="setup-card">
@@ -61,64 +61,68 @@
           </div>
         </div>
 
-        <div class="table-status-bar">
-          <div class="turn-indicator"><span class="turn-dot"></span><span id="turnStatus">ゲーム準備中</span></div>
-          <div class="pile-stats">
-            <span>DRAW <b id="drawCount">136</b></span>
-            <span>TRASH <b id="trashCount">0</b></span>
-          </div>
-        </div>
-
-        <section id="roundResultPanel" class="round-result-panel hidden" aria-live="polite"></section>
-
-        <section class="players-section">
-          <div class="section-heading players-heading">
-            <div><p class="eyebrow">THE TABLE</p><h2>プレイヤー</h2></div>
-            <span class="subtle-label" id="roundPlayerCount">4 PLAYERS</span>
-          </div>
-          <div id="playersGrid" class="players-grid"></div>
-        </section>
-
-        <section class="play-zone">
-          <div class="deck-panel">
-            <div class="deck-topline"><span class="eyebrow">SHARED DECK</span><span id="deckRemainingLabel">136 CARDS</span></div>
-            <div class="deck-stage">
-              <div class="deck-shadow"></div>
-              <div class="deck-card">
-                <div class="deck-card-inner">
-                  <div class="deck-logo">V<span>9</span></div>
-                  <div class="deck-lines"><i></i><i></i><i></i></div>
-                  <small>FLIP YOUR LUCK</small>
-                </div>
+        <div class="game-layout">
+          <div class="game-main-column">
+            <div class="table-status-bar" aria-label="アナウンス">
+              <div class="turn-indicator"><span class="turn-dot"></span><span id="turnStatus">ゲーム準備中</span></div>
+              <div class="pile-stats">
+                <span>DRAW <b id="drawCount">136</b></span>
+                <span>TRASH <b id="trashCount">0</b></span>
               </div>
             </div>
-            <div class="deck-bottomline"><span>TRASH <b id="trashCountBottom">0</b></span><span>DRAW PILE <b id="drawCountBottom">136</b></span></div>
-            <div id="peekNotice" class="peek-notice hidden"></div>
+
+            <section class="play-zone">
+              <div class="deck-panel">
+                <div class="deck-topline"><span class="eyebrow">SHARED DECK</span><span id="deckRemainingLabel">136 CARDS</span></div>
+                <div class="deck-stage">
+                  <div class="deck-shadow"></div>
+                  <div class="deck-card">
+                    <div class="deck-card-inner">
+                      <div class="deck-logo">V<span>9</span></div>
+                      <div class="deck-lines"><i></i><i></i><i></i></div>
+                      <small>FLIP YOUR LUCK</small>
+                    </div>
+                  </div>
+                </div>
+                <div class="deck-bottomline"><span>TRASH <b id="trashCountBottom">0</b></span><span>DRAW PILE <b id="drawCountBottom">136</b></span></div>
+                <div id="peekNotice" class="peek-notice hidden"></div>
+              </div>
+
+              <div class="action-panel">
+                <div class="action-panel-heading">
+                  <p class="eyebrow">YOUR DECISION</p>
+                  <h2 id="actionTitle">順番を待っています</h2>
+                  <p id="actionDescription">自分の番になったら、フリップかステイを選択します。</p>
+                </div>
+                <div id="turnActions" class="turn-actions">
+                  <button id="flipBtn" class="flip-button" type="button" disabled><span class="button-symbol">＋</span><span>FLIP<small>1枚めくる</small></span></button>
+                  <button id="stayBtn" class="stay-button" type="button" disabled><span class="button-symbol">Ⅱ</span><span>STAY<small>得点を確保</small></span></button>
+                </div>
+                <div id="choicePanel" class="choice-panel hidden"></div>
+                <div class="action-footnote" id="actionFootnote">カード効果の選択が発生すると、ここに選択肢が表示されます。</div>
+              </div>
+            </section>
+
+            <section id="roundResultPanel" class="round-result-panel hidden" aria-live="polite"></section>
+
+            <section class="players-section">
+              <div class="section-heading players-heading">
+                <div><p class="eyebrow">THE TABLE</p><h2>プレイヤー</h2></div>
+                <span class="subtle-label" id="roundPlayerCount">4 PLAYERS</span>
+              </div>
+              <div id="playersGrid" class="players-grid"></div>
+            </section>
           </div>
 
-          <div class="action-panel">
-            <div class="action-panel-heading">
-              <p class="eyebrow">YOUR DECISION</p>
-              <h2 id="actionTitle">順番を待っています</h2>
-              <p id="actionDescription">自分の番になったら、フリップかステイを選択します。</p>
-            </div>
-            <div id="turnActions" class="turn-actions">
-              <button id="flipBtn" class="flip-button" type="button" disabled><span class="button-symbol">＋</span><span>FLIP<small>1枚めくる</small></span></button>
-              <button id="stayBtn" class="stay-button" type="button" disabled><span class="button-symbol">Ⅱ</span><span>STAY<small>得点を確保</small></span></button>
-            </div>
-            <div id="choicePanel" class="choice-panel hidden"></div>
-            <div class="action-footnote" id="actionFootnote">カード効果の選択が発生すると、ここに選択肢が表示されます。</div>
-          </div>
-        </section>
-
-        <section class="history-section">
-          <div class="section-heading"><div><p class="eyebrow">ROUND LOG</p><h2>プレイログ</h2></div><button id="clearLogBtn" class="text-button" type="button">ログを消去</button></div>
-          <div id="eventLog" class="event-log"><p class="empty-log">ゲームを開始すると、ここにプレイ履歴が表示されます。</p></div>
-        </section>
+          <aside class="history-section" aria-label="プレイログ">
+            <div class="section-heading"><div><p class="eyebrow">ROUND LOG</p><h2>プレイログ</h2></div><button id="clearLogBtn" class="text-button" type="button">ログを消去</button></div>
+            <div id="eventLog" class="event-log"><p class="empty-log">ゲームを開始すると、ここにプレイ履歴が表示されます。</p></div>
+          </aside>
+        </div>
       </section>
     </main>
 
-    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.2.0</b></span><span>GAME ENGINE <b>v0.3.0</b></span></footer>
+    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.3.0</b></span><span>GAME ENGINE <b>v0.3.0</b></span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
