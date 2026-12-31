@@ -318,7 +318,7 @@ function executeHoldAction(button) {
   }
 }
 
-installHoldToConfirm({ root: document, onConfirm: executeHoldAction, durationMs: 700 });
+installHoldToConfirm({ root: document, onConfirm: executeHoldAction, durationMs: 400 });
 $('restartBtn').addEventListener('click', returnToLobby);
 
 $('addPlayerBtn').addEventListener('click',()=>{if(playerNames.length<8){playerNames.push(`Player ${playerNames.length+1}`);buildInputs();}});

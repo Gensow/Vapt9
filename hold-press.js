@@ -1,4 +1,4 @@
-export const HOLD_DURATION_MS = 700;
+export const HOLD_DURATION_MS = 400;
 
 export function hasHeldLongEnough(startedAt, now, durationMs = HOLD_DURATION_MS) {
   return Number.isFinite(startedAt) && Number.isFinite(now) && now - startedAt >= durationMs;
