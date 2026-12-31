@@ -3,6 +3,7 @@ import {
   DIGITAL_SEGMENTS, COLOR_GROUP, CARD_DEFS,
 } from './vapt9-engine.js';
 import { retainPreviousRoundLogs } from './log-utils.js';
+import { installHoldToConfirm } from './hold-press.js';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = {
@@ -181,15 +182,15 @@ function renderChoices() {
     if (choice.kind==='alias') {
       title='数字の表記を選択';
       description=`${choice.card.face}のカードを、どちらの数字として獲得しますか？`;
-      options=choice.options.map(value=>`<button class="choice-option" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points}p</small></button>`).join('');
+      options=choice.options.map(value=>`<button class="choice-option hold-action" data-hold-action="choice" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points}p · 0.7秒長押しで決定</small></button>`).join('');
     } else if (choice.kind==='target') {
       title=`カード${choice.face}：対象を選択`;
       description=choice.face==='4'?'強制ステイさせるプレイヤーを選んでください。':`強制フリップさせるプレイヤーを選んでください。自分自身も指定できます。`;
-      options=choice.options.map(option=>`<button class="choice-option" data-action="target" data-target="${option.id}">${escapeHtml(option.name)}${option.id===actorId?'（自分）':''}<small class="option-detail">${option.id===actorId?'自分を指定':'対象に指定'}</small></button>`).join('');
+      options=choice.options.map(option=>`<button class="choice-option hold-action" data-hold-action="choice" data-action="target" data-target="${option.id}">${escapeHtml(option.name)}${option.id===actorId?'（自分）':''}<small class="option-detail">${option.id===actorId?'自分を指定':'対象に指定'} · 0.7秒長押し</small></button>`).join('');
     } else if (choice.kind==='exchange') {
       title='カード1：交換先を選択';
       description='相手のカードを1枚選んで、自分のカード1と交換します。獲得時効果は再発動しません。';
-      options=choice.options.map(option=>`<button class="choice-option exchange-option" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p · 表記は変更されません</small></button>`).join('');
+      options=choice.options.map(option=>`<button class="choice-option exchange-option hold-action" data-hold-action="choice" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p · 表記は変更されません · 0.7秒長押し</small></button>`).join('');
     }
     $('actionTitle').textContent=title;
     setActionDescription(description);
@@ -231,9 +232,7 @@ function renderRoundResults() {
   panel.innerHTML=`${finished?`<div class="winner-banner">🏆 WINNER · ${escapeHtml(winners)}</div>`:''}
     <h2>第${game.roundResults.round}ラウンド結果</h2>
     <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
-    ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button" type="button">次のラウンドへ →</button></div>`}`;
-  const next=$('nextRoundBtn');
-  if(next) next.addEventListener('click',nextRound);
+    ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" type="button">次のラウンドへ →<small class="hold-hint">0.7秒長押し</small></button></div>`}`;
 }
 function nextRound() {
   if (!game || game.phase !== 'betweenRounds') return;
@@ -299,11 +298,32 @@ function returnToLobby() {
   buildInputs();renderLog();
 }
 
+function executeHoldAction(button) {
+  const action = button.dataset.holdAction;
+  if (action === 'start-game') return startGame();
+  if (action === 'reset-game') return returnToLobby();
+  if (action === 'flip') {
+    if (game?.currentPlayerId) runAction(game.currentPlayerId, { type: 'FLIP' });
+    return;
+  }
+  if (action === 'stay') {
+    if (game?.currentPlayerId) runAction(game.currentPlayerId, { type: 'STAY' });
+    return;
+  }
+  if (action === 'next-round') return nextRound();
+  if (action === 'choice' && game?.pendingChoice) {
+    const actor = game.pendingChoice.playerId;
+    if (button.dataset.action === 'alias') runAction(actor, { type: 'CHOOSE_ALIAS', value: button.dataset.value });
+    if (button.dataset.action === 'target') runAction(actor, { type: 'CHOOSE_TARGET', targetId: button.dataset.target });
+    if (button.dataset.action === 'exchange') runAction(actor, { type: 'CHOOSE_EXCHANGE', targetId: button.dataset.target, cardId: button.dataset.card });
+  }
+}
+
+installHoldToConfirm({ root: document, onConfirm: executeHoldAction, durationMs: 700 });
+
 $('addPlayerBtn').addEventListener('click',()=>{if(playerNames.length<8){playerNames.push(`Player ${playerNames.length+1}`);buildInputs();}});
 $('playerInputs').addEventListener('input',(event)=>{const index=Number(event.target.dataset.playerIndex);if(Number.isInteger(index))playerNames[index]=event.target.value;});
 $('playerInputs').addEventListener('click',(event)=>{const button=event.target.closest('[data-remove]');if(!button)return;const index=Number(button.dataset.remove);if(playerNames.length>2){playerNames.splice(index,1);buildInputs();}});
-$('startGameBtn').addEventListener('click',startGame);
-$('restartBtn').addEventListener('click',returnToLobby);
 const rulesDialog = $('rulesDialog');
 const closeRules = () => { if (rulesDialog.open) rulesDialog.close(); };
 $('rulesBtn').addEventListener('click', () => rulesDialog.showModal());
@@ -311,15 +331,6 @@ $('closeRulesBtn').addEventListener('click', closeRules);
 $('rulesDoneBtn').addEventListener('click', closeRules);
 rulesDialog.addEventListener('click', (event) => {
   if (event.target === rulesDialog) closeRules();
-});
-$('flipBtn').addEventListener('click',()=>{if(game?.currentPlayerId)runAction(game.currentPlayerId,{type:'FLIP'});});
-$('stayBtn').addEventListener('click',()=>{if(game?.currentPlayerId)runAction(game.currentPlayerId,{type:'STAY'});});
-$('choicePanel').addEventListener('click',(event)=>{
-  const button=event.target.closest('[data-action]');if(!button||!game?.pendingChoice)return;
-  const actor=game.pendingChoice.playerId;
-  if(button.dataset.action==='alias')runAction(actor,{type:'CHOOSE_ALIAS',value:button.dataset.value});
-  if(button.dataset.action==='target')runAction(actor,{type:'CHOOSE_TARGET',targetId:button.dataset.target});
-  if(button.dataset.action==='exchange')runAction(actor,{type:'CHOOSE_EXCHANGE',targetId:button.dataset.target,cardId:button.dataset.card});
 });
 $('clearLogBtn').addEventListener('click',()=>{logItems=[];renderLog();});
 buildInputs();renderLog();

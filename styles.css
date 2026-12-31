@@ -132,3 +132,38 @@
   .topbar-right{gap:9px}
   .rules-button{padding:7px 10px;min-width:0}
 }
+
+
+/* v0.6.0: 0.7-second press-and-hold confirmation */
+.hold-action{
+  position:relative;
+  overflow:hidden;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+.hold-action::after{
+  content:"";
+  position:absolute;
+  z-index:5;
+  left:0;
+  right:0;
+  bottom:0;
+  height:4px;
+  background:var(--hold-indicator,var(--accent));
+  transform:scaleX(var(--hold-progress,0));
+  transform-origin:left center;
+  opacity:0;
+  pointer-events:none;
+}
+.hold-action.is-holding::after,
+.hold-action.hold-complete::after{opacity:1}
+.hold-action.is-holding{filter:brightness(1.08)}
+.hold-action.hold-complete{filter:brightness(1.16)}
+.hold-hint{display:inline-block;font-size:9px;line-height:1.2;letter-spacing:0;font-weight:500;opacity:.72;margin-left:5px;white-space:nowrap}
+.primary-button .hold-hint{display:block;margin:3px 0 0;text-align:left;font-size:8px}
+.next-round-button .hold-hint{display:block;margin:4px 0 0;text-align:center;font-size:8px}
+.ghost-button .hold-hint{font-size:8px}
+.hold-action:disabled{cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.hold-action{transition:none!important}}
