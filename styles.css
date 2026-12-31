@@ -89,3 +89,46 @@
   .deck-score-target>strong{font-size:27px}
   .deck-art-wrap{flex-basis:96px;width:96px}
 }
+
+/* v0.5.0: rules dialog and active player's hand */
+.rules-button{padding:8px 14px;min-width:70px;border-color:#536779;color:#e3ebf1;background:rgba(16,25,36,.72)}
+.rules-button:hover{border-color:var(--accent);color:var(--accent)}
+.current-hand{margin-top:10px!important;padding:9px 11px;border:1px solid #354859;border-radius:8px;background:rgba(8,15,23,.72);font-size:12px!important;line-height:1.55!important;color:#c0ced9!important;overflow-wrap:anywhere}
+.current-hand span{color:#8fa5b7;margin-right:6px}
+.current-hand strong{color:#f2f6f9;font-family:'Arial Narrow','Roboto Condensed',sans-serif;font-size:14px;letter-spacing:.04em;font-weight:700}
+.rules-dialog{width:min(820px,calc(100vw - 28px));max-width:none;max-height:min(88vh,920px);padding:0;border:1px solid #3a4b5d;border-radius:18px;background:#0d1620;color:var(--text);box-shadow:0 28px 90px rgba(0,0,0,.65);overflow:hidden}
+.rules-dialog::backdrop{background:rgba(2,6,11,.78);backdrop-filter:blur(5px)}
+.rules-modal{display:flex;flex-direction:column;max-height:min(88vh,920px)}
+.rules-modal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:21px 25px 17px;border-bottom:1px solid #293849;background:linear-gradient(120deg,#172637,#101923)}
+.rules-modal-header .eyebrow{margin-bottom:4px;color:var(--accent)}
+.rules-modal-header h2{margin:0;font-size:22px;letter-spacing:.02em}
+.rules-close-button{width:36px;height:36px;border:1px solid #425568;border-radius:9px;background:#172432;color:#dbe5ed;font-size:25px;line-height:1}
+.rules-close-button:hover{border-color:var(--accent);color:var(--accent)}
+.rules-modal-content{padding:6px 25px 22px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#46596b transparent}
+.rules-section{padding:17px 0 16px;border-bottom:1px solid rgba(67,86,104,.42)}
+.rules-section:last-child{border-bottom:0}
+.rules-section h3{display:flex;align-items:center;gap:10px;margin:0 0 11px;font-size:15px}
+.rules-section h3 span{display:inline-grid;place-items:center;width:25px;height:25px;border:1px solid #697342;border-radius:6px;color:var(--accent);font:700 11px 'Arial Narrow','Roboto Condensed',sans-serif}
+.rules-section ul,.rules-section ol{margin:0;padding-left:23px;color:#c0cbd5;font-size:12px;line-height:1.85}
+.rules-section li{padding-left:3px;margin:4px 0}
+.rules-card-list{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+.rules-card-list>div{display:grid;grid-template-columns:46px minmax(0,1fr);gap:9px;align-items:start;padding:9px 10px;border:1px solid #293b4c;border-radius:9px;background:#111d29}
+.rules-card-list>div>b{display:grid;place-items:center;min-height:30px;border-radius:6px;background:#0a121b;color:var(--accent);font-family:'Arial Narrow','Roboto Condensed',sans-serif;font-size:14px}
+.rules-card-list p{margin:0;color:#c0cbd5;font-size:11px;line-height:1.7}
+.rules-note{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--accent);border-radius:0 7px 7px 0;background:rgba(232,240,90,.07);color:#d1d9bd;font-size:11px;line-height:1.75}
+.rules-glossary{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin:0}
+.rules-glossary>div{padding:8px 0;border-bottom:1px solid rgba(67,86,104,.3)}
+.rules-glossary dt{margin:0 0 4px;color:#f0f5f8;font-size:12px;font-weight:700}
+.rules-glossary dd{margin:0;color:#aebdca;font-size:11px;line-height:1.7}
+.rules-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 25px;border-top:1px solid #293849;background:#0b131c}
+.rules-modal-footer>span{color:#71879a;font:700 10px 'Arial Narrow','Roboto Condensed',sans-serif;letter-spacing:.14em}
+.rules-modal-footer .primary-button{min-width:104px;padding:9px 16px}
+@media(max-width:700px){
+  .rules-modal-header{padding:17px 17px 14px}
+  .rules-modal-content{padding:3px 17px 18px}
+  .rules-modal-footer{padding:11px 17px}
+  .rules-card-list,.rules-glossary{grid-template-columns:1fr}
+  .rules-dialog,.rules-modal{max-height:90vh}
+  .topbar-right{gap:9px}
+  .rules-button{padding:7px 10px;min-width:0}
+}

@@ -128,6 +128,17 @@ function renderPlayers() {
   $('trashCountBottom').textContent = view.trashCount;
   $('deckRemainingLabel').textContent = `${view.drawCount} CARDS`;
   $('roundDeckLabel').textContent = `ROUND ${String(view.round).padStart(2,'0')}`;
+  const operatingPlayerId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId;
+  const operatingPlayer = game.players.find(player => player.id === operatingPlayerId);
+  const handElement = $('currentHand');
+  if (game.phase === 'turn' && operatingPlayer) {
+    const hand = operatingPlayer.roundCards.map(card => card.declaredAs ?? card.face);
+    handElement.innerHTML = `<span>現在の手札：</span><strong>${hand.length ? hand.map(escapeHtml).join(',') : 'なし'}</strong>`;
+    handElement.classList.remove('hidden');
+  } else {
+    handElement.textContent = '';
+    handElement.classList.add('hidden');
+  }
   const isChoice = !!view.pendingChoice && view.canResolveChoice;
   const activeName = isChoice ? playerName(view.pendingChoice.playerId) : playerName(view.currentPlayerId);
   if (view.phase==='finished') $('turnStatus').textContent = 'ゲーム終了';
@@ -146,6 +157,11 @@ function renderPlayers() {
 }
 function isCurrentPlayerTurn(id) {
   return game && game.phase==='turn' && game.currentPlayerId===id && !game.pendingChoice;
+}
+function setActionDescription(text) {
+  const description = $('actionDescription');
+  description.textContent = text;
+  description.classList.toggle('hidden', !text);
 }
 function renderChoices() {
   const panel = $('choicePanel');
@@ -176,7 +192,7 @@ function renderChoices() {
       options=choice.options.map(option=>`<button class="choice-option exchange-option" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p · 表記は変更されません</small></button>`).join('');
     }
     $('actionTitle').textContent=title;
-    $('actionDescription').textContent=description;
+    setActionDescription(description);
     panel.innerHTML=`<div class="choice-prompt">${escapeHtml(title)} — ${escapeHtml(playerName(actorId))}</div><div class="choice-options">${options}</div>`;
     foot.textContent='選択が完了すると、ゲーム処理が自動的に再開します。';
   } else {
@@ -184,23 +200,23 @@ function renderChoices() {
     const current = game.players.find(p=>p.id===game.currentPlayerId);
     if (game.phase==='betweenRounds') {
       $('actionTitle').textContent='ラウンド終了';
-      $('actionDescription').textContent='結果を確認してください。ホストが次のラウンドを開始できます。';
+      setActionDescription('結果を確認してください。ホストが次のラウンドを開始できます。');
       foot.textContent='カードはトラッシュに送られ、次のラウンドに進みます。';
     } else if (game.phase==='finished') {
       $('actionTitle').textContent='ゲーム終了';
-      $('actionDescription').textContent='優勝者が決まりました。リセットして新しいゲームを開始できます。';
+      setActionDescription('優勝者が決まりました。リセットして新しいゲームを開始できます。');
       foot.textContent='お疲れさまでした。';
     } else if (game.flow?.batch) {
       $('actionTitle').textContent='強制フリップを処理中';
-      $('actionDescription').textContent=`${playerName(game.flow.batch.actorId)}が残り${game.flow.batch.remaining}枚をめくります。`;
+      setActionDescription(`${playerName(game.flow.batch.actorId)}が残り${game.flow.batch.remaining}枚をめくります。`);
       foot.textContent='カードの効果は指定枚数をめくり終えてから順番に処理されます。';
     } else if (current?.roundStatus==='playing' && game.currentPlayerId) {
       $('actionTitle').textContent=`${current.name}の番です`;
-      $('actionDescription').textContent='もう1枚めくって得点を伸ばすか、ステイして現在の獲得カードを確保しましょう。';
+      setActionDescription('');
       foot.textContent='重複した数字を引くとバースト。ただしDを持っていれば1回回避できます。';
     } else {
       $('actionTitle').textContent='順番を待っています';
-      $('actionDescription').textContent='次のプレイヤーの操作を待っています。';
+      setActionDescription('次のプレイヤーの操作を待っています。');
       foot.textContent='プレイヤーが同じ画面を共有して遊ぶローカル版です。';
     }
   }
@@ -288,6 +304,14 @@ $('playerInputs').addEventListener('input',(event)=>{const index=Number(event.ta
 $('playerInputs').addEventListener('click',(event)=>{const button=event.target.closest('[data-remove]');if(!button)return;const index=Number(button.dataset.remove);if(playerNames.length>2){playerNames.splice(index,1);buildInputs();}});
 $('startGameBtn').addEventListener('click',startGame);
 $('restartBtn').addEventListener('click',returnToLobby);
+const rulesDialog = $('rulesDialog');
+const closeRules = () => { if (rulesDialog.open) rulesDialog.close(); };
+$('rulesBtn').addEventListener('click', () => rulesDialog.showModal());
+$('closeRulesBtn').addEventListener('click', closeRules);
+$('rulesDoneBtn').addEventListener('click', closeRules);
+rulesDialog.addEventListener('click', (event) => {
+  if (event.target === rulesDialog) closeRules();
+});
 $('flipBtn').addEventListener('click',()=>{if(game?.currentPlayerId)runAction(game.currentPlayerId,{type:'FLIP'});});
 $('stayBtn').addEventListener('click',()=>{if(game?.currentPlayerId)runAction(game.currentPlayerId,{type:'STAY'});});
 $('choicePanel').addEventListener('click',(event)=>{
