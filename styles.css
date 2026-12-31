@@ -134,7 +134,7 @@
 }
 
 
-/* v0.6.0: 0.7-second press-and-hold confirmation */
+/* Press-and-hold confirmation: the progress bar is the only visual cue. */
 .hold-action{
   position:relative;
   overflow:hidden;
@@ -161,9 +161,5 @@
 .hold-action.hold-complete::after{opacity:1}
 .hold-action.is-holding{filter:brightness(1.08)}
 .hold-action.hold-complete{filter:brightness(1.16)}
-.hold-hint{display:inline-block;font-size:9px;line-height:1.2;letter-spacing:0;font-weight:500;opacity:.72;margin-left:5px;white-space:nowrap}
-.primary-button .hold-hint{display:block;margin:3px 0 0;text-align:left;font-size:8px}
-.next-round-button .hold-hint{display:block;margin:4px 0 0;text-align:center;font-size:8px}
-.ghost-button .hold-hint{font-size:8px}
 .hold-action:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.hold-action{transition:none!important}}

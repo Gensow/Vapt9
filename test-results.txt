@@ -1,100 +1,218 @@
+
+> vapt9-browser-prototype@0.7.0 test
+> node --test vapt9-engine.test.js log-utils.test.js ui.test.js hold-press.test.js
+
 TAP version 13
-# Subtest: deck contains 136 cards and card counts match their printed points
-ok 1 - deck contains 136 cards and card counts match their printed points
+# Subtest: hold-to-confirm duration is exactly 700 milliseconds
+ok 1 - hold-to-confirm duration is exactly 700 milliseconds
   ---
-  duration_ms: 4.389683
+  duration_ms: 4.049225
+  type: 'test'
+  ...
+# Subtest: hold duration rejects invalid timestamps
+ok 2 - hold duration rejects invalid timestamps
+  ---
+  duration_ms: 1.245327
+  type: 'test'
+  ...
+# Subtest: game-changing fixed buttons except reset require hold actions
+ok 3 - game-changing fixed buttons except reset require hold actions
+  ---
+  duration_ms: 1.441228
+  type: 'test'
+  ...
+# Subtest: dynamic card choices and next-round button require hold actions
+ok 4 - dynamic card choices and next-round button require hold actions
+  ---
+  duration_ms: 0.143895
+  type: 'test'
+  ...
+# Subtest: pointer and keyboard releases cancel or confirm the press
+ok 5 - pointer and keyboard releases cancel or confirm the press
+  ---
+  duration_ms: 1.405935
+  type: 'test'
+  ...
+# Subtest: hold progress is the only visual cue and no duration text is displayed
+ok 6 - hold progress is the only visual cue and no duration text is displayed
+  ---
+  duration_ms: 0.293688
+  type: 'test'
+  ...
+# Subtest: reset remains a normal click and retains the confirmation dialog
+ok 7 - reset remains a normal click and retains the confirmation dialog
+  ---
+  duration_ms: 1.782905
+  type: 'test'
+  ...
+# Subtest: non-decision controls remain ordinary click controls
+ok 8 - non-decision controls remain ordinary click controls
+  ---
+  duration_ms: 0.247039
+  type: 'test'
+  ...
+# Subtest: pointer press released before the threshold does not confirm
+ok 9 - pointer press released before the threshold does not confirm
+  ---
+  duration_ms: 79.068031
+  type: 'test'
+  ...
+# Subtest: holding continuously through the threshold confirms exactly once
+ok 10 - holding continuously through the threshold confirms exactly once
+  ---
+  duration_ms: 42.644103
+  type: 'test'
+  ...
+# Subtest: moving outside the button cancels the hold
+ok 11 - moving outside the button cancels the hold
+  ---
+  duration_ms: 36.660036
+  type: 'test'
+  ...
+# Subtest: advancing to round 2 keeps only round 1 logs
+ok 12 - advancing to round 2 keeps only round 1 logs
+  ---
+  duration_ms: 2.453011
+  type: 'test'
+  ...
+# Subtest: advancing to round 4 removes rounds 1 and 2 and keeps round 3
+ok 13 - advancing to round 4 removes rounds 1 and 2 and keeps round 3
+  ---
+  duration_ms: 0.170734
+  type: 'test'
+  ...
+# Subtest: does not keep old entries without matching round metadata
+ok 14 - does not keep old entries without matching round metadata
+  ---
+  duration_ms: 0.13797
+  type: 'test'
+  ...
+# Subtest: rules button is in the header before reset and is available before game start
+ok 15 - rules button is in the header before reset and is available before game start
+  ---
+  duration_ms: 4.467755
+  type: 'test'
+  ...
+# Subtest: rules dialog contains game flow, card effects, scoring, and glossary
+ok 16 - rules dialog contains game flow, card effects, scoring, and glossary
+  ---
+  duration_ms: 0.574416
+  type: 'test'
+  ...
+# Subtest: rules dialog can be opened and closed from its controls and backdrop
+ok 17 - rules dialog can be opened and closed from its controls and backdrop
+  ---
+  duration_ms: 0.167038
+  type: 'test'
+  ...
+# Subtest: the old generic action hint is removed and current hand is rendered
+ok 18 - the old generic action hint is removed and current hand is rendered
+  ---
+  duration_ms: 0.115128
+  type: 'test'
+  ...
+# Subtest: current hand styling remains readable on narrow screens
+ok 19 - current hand styling remains readable on narrow screens
+  ---
+  duration_ms: 0.116337
+  type: 'test'
+  ...
+# Subtest: deck contains 136 cards and card counts match their printed points
+ok 20 - deck contains 136 cards and card counts match their printed points
+  ---
+  duration_ms: 2.768567
   type: 'test'
   ...
 # Subtest: digital segment patterns and paired color groups match the supplied design
-ok 2 - digital segment patterns and paired color groups match the supplied design
+ok 21 - digital segment patterns and paired color groups match the supplied design
   ---
-  duration_ms: 2.918107
+  duration_ms: 2.08771
   type: 'test'
   ...
 # Subtest: lobby can be filled and started by the host
-ok 3 - lobby can be filled and started by the host
+ok 22 - lobby can be filled and started by the host
   ---
-  duration_ms: 3.233039
+  duration_ms: 3.325928
   type: 'test'
   ...
 # Subtest: a physical E card declared as 3 scores 3 while retaining its printed value
-ok 4 - a physical E card declared as 3 scores 3 while retaining its printed value
+ok 23 - a physical E card declared as 3 scores 3 while retaining its printed value
   ---
-  duration_ms: 8.872277
+  duration_ms: 7.747477
   type: 'test'
   ...
 # Subtest: a physical 3 card declared as E scores 14
-ok 5 - a physical 3 card declared as E scores 14
+ok 24 - a physical 3 card declared as E scores 14
   ---
-  duration_ms: 2.570245
+  duration_ms: 1.524565
   type: 'test'
   ...
 # Subtest: card 7 completes three forced flips even when D shields the first duplicate
-ok 6 - card 7 completes three forced flips even when D shields the first duplicate
+ok 25 - card 7 completes three forced flips even when D shields the first duplicate
   ---
-  duration_ms: 2.578157
+  duration_ms: 1.713641
   type: 'test'
   ...
 # Subtest: D acquired during a 7 batch can shield a later duplicate in that same batch
-ok 7 - D acquired during a 7 batch can shield a later duplicate in that same batch
+ok 26 - D acquired during a 7 batch can shield a later duplicate in that same batch
   ---
-  duration_ms: 0.998157
+  duration_ms: 1.291997
   type: 'test'
   ...
 # Subtest: a player who bursts during a 7 batch stops the remaining forced flips
-ok 8 - a player who bursts during a 7 batch stops the remaining forced flips
+ok 27 - a player who bursts during a 7 batch stops the remaining forced flips
   ---
-  duration_ms: 0.930626
+  duration_ms: 1.91259
   type: 'test'
   ...
 # Subtest: card 1 can exchange with a player who has already stayed
-ok 9 - card 1 can exchange with a player who has already stayed
+ok 28 - card 1 can exchange with a player who has already stayed
   ---
-  duration_ms: 3.359168
+  duration_ms: 3.708262
   type: 'test'
   ...
 # Subtest: card effects revealed by a 7 batch wait until the batch has finished
-ok 10 - card effects revealed by a 7 batch wait until the batch has finished
+ok 29 - card effects revealed by a 7 batch wait until the batch has finished
   ---
-  duration_ms: 1.354161
+  duration_ms: 1.954039
   type: 'test'
   ...
 # Subtest: card 1 transfers the existing declared identity and score without retriggering effects
-ok 11 - card 1 transfers the existing declared identity and score without retriggering effects
+ok 30 - card 1 transfers the existing declared identity and score without retriggering effects
   ---
-  duration_ms: 2.54713
+  duration_ms: 1.469541
   type: 'test'
   ...
 # Subtest: 2 doubles base card points but does not double 5/8/A additive points
-ok 12 - 2 doubles base card points but does not double 5/8/A additive points
+ok 31 - 2 doubles base card points but does not double 5/8/A additive points
   ---
-  duration_ms: 0.994091
+  duration_ms: 0.129859
   type: 'test'
   ...
 # Subtest: C peek is cleared at round end and never carries into a later round
-ok 13 - C peek is cleared at round end and never carries into a later round
+ok 32 - C peek is cleared at round end and never carries into a later round
   ---
-  duration_ms: 3.277186
+  duration_ms: 2.881647
   type: 'test'
   ...
 # Subtest: C privately reveals the next card at the owner's next turn
-ok 14 - C privately reveals the next card at the owner's next turn
+ok 33 - C privately reveals the next card at the owner's next turn
   ---
-  duration_ms: 0.763255
+  duration_ms: 0.658769
   type: 'test'
   ...
 # Subtest: round end awards Vapt9 bonus and the next round starts with the last flipper
-ok 15 - round end awards Vapt9 bonus and the next round starts with the last flipper
+ok 34 - round end awards Vapt9 bonus and the next round starts with the last flipper
   ---
-  duration_ms: 0.767401
+  duration_ms: 0.507199
   type: 'test'
   ...
-1..15
-# tests 15
+1..34
+# tests 34
 # suites 0
-# pass 15
+# pass 34
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 300.792628
+# duration_ms 959.547277
