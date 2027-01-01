@@ -286,3 +286,35 @@
 @media(max-width:700px){
   .has-active-turn .action-panel{min-height:0;justify-content:flex-start}
 }
+
+
+/* v0.10.0: neon-mint action buttons keep the yellow hold-progress bar visible. */
+:root{--action-mint:#02e8d0}
+.primary-button.hold-action,
+.flip-button.hold-action,
+.next-round-button.hold-action{
+  background:var(--action-mint);
+  border-color:var(--action-mint);
+  color:#06211f;
+  --hold-indicator:var(--accent);
+  box-shadow:0 0 18px rgba(2,232,208,.12);
+}
+.primary-button.hold-action:not(:disabled):hover,
+.flip-button.hold-action:not(:disabled):hover,
+.next-round-button.hold-action:not(:disabled):hover{
+  filter:brightness(1.04);
+}
+.choice-option.target-choice-option{justify-content:center;min-height:44px;text-align:center}
+.target-option-label{display:block;line-height:1.35}
+.choice-option.target-choice-option.is-self-target{
+  color:var(--accent);
+  border-color:rgba(232,240,90,.55);
+  background:rgba(232,240,90,.075);
+}
+.choice-option.target-choice-option.is-self-target .target-option-label{color:var(--accent)}
+.choice-option.target-choice-option.is-self-target:hover,
+.choice-option.target-choice-option.is-self-target:focus-visible{
+  color:var(--accent);
+  border-color:var(--accent);
+  background:rgba(232,240,90,.13);
+}

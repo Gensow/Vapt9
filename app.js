@@ -4,6 +4,7 @@ import {
 } from './vapt9-engine.js';
 import { retainPreviousRoundLogs } from './log-utils.js';
 import { installHoldToConfirm } from './hold-press.js';
+import { orderTargetOptions, targetChoiceLabel } from './target-choice-utils.js';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = {
@@ -187,7 +188,12 @@ function renderChoices() {
     } else if (choice.kind==='target') {
       title=`カード${choice.face}：対象を選択`;
       description=choice.face==='4'?'強制ステイさせるプレイヤーを選んでください。':`強制フリップさせるプレイヤーを選んでください。自分自身も指定できます。`;
-      options=choice.options.map(option=>`<button class="choice-option hold-action" data-hold-action="choice" data-action="target" data-target="${option.id}">${escapeHtml(option.name)}${option.id===actorId?'（自分）':''}<small class="option-detail">${option.id===actorId?'自分を指定':'対象に指定'}</small></button>`).join('');
+      const orderedTargets = orderTargetOptions(choice.options, game.players, actorId);
+      options=orderedTargets.map(option=>{
+        const isSelf = option.id === actorId;
+        const label = targetChoiceLabel(option, actorId);
+        return `<button class="choice-option target-choice-option hold-action ${isSelf?'is-self-target':''}" data-hold-action="choice" data-action="target" data-target="${escapeHtml(option.id)}" title="${escapeHtml(option.name)}" aria-label="${escapeHtml(label)}"><span class="target-option-label">${escapeHtml(label)}</span></button>`;
+      }).join('');
     } else if (choice.kind==='exchange') {
       title='カード1：交換先を選択';
       description='相手のカードを1枚選んで、自分のカード1と交換します。獲得時効果は再発動しません。';
