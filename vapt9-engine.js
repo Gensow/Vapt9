@@ -10,7 +10,7 @@
  * - `colorGroup` is presentation metadata and never affects game rules.
  */
 
-export const ENGINE_VERSION = "0.8.0";
+export const ENGINE_VERSION = "0.9.0";
 export const TARGET_SCORE = 251;
 export const MIN_PLAYERS = 2;
 export const RECOMMENDED_MIN_PLAYERS = 3;
@@ -320,6 +320,7 @@ function findExchangeOptions(state, ownerId) {
 function getEffectTargets(state, ownerId, face) {
   return state.players
     .filter((player) => player.roundStatus === "playing")
+    .filter((player) => !(["7", "F"].includes(face) && player.leftRoom === true))
     .filter((player) => face !== "4" || player.id !== ownerId)
     .map((player) => ({ id: player.id, name: player.name }))
     .sort((a, b) => turnDistanceFrom(state, ownerId, a.id) - turnDistanceFrom(state, ownerId, b.id));
@@ -473,13 +474,22 @@ function completeTurn(state, ctx) {
   const currentIndex = state.players.findIndex((player) => player.id === state.currentPlayerId);
   for (let step = 1; step <= state.players.length; step += 1) {
     const candidate = state.players[(currentIndex + step + state.players.length) % state.players.length];
-    if (candidate.roundStatus === "playing") {
-      state.currentPlayerId = candidate.id;
-      state.phase = "turn";
-      preparePeek(state, candidate, ctx);
-      emit(ctx, "TURN_STARTED", { playerId: candidate.id });
-      return;
+    if (candidate.roundStatus !== "playing") continue;
+    state.currentPlayerId = candidate.id;
+    state.phase = "turn";
+    if (candidate.leftRoom === true) {
+      candidate.roundStatus = "stayed";
+      candidate.peekedCardId = null;
+      emit(ctx, "PLAYER_STAYED", { playerId: candidate.id, forced: true, reason: "left-room" });
+      if (activePlayers(state).length === 0) {
+        finishRound(state, ctx, "all-players-finished");
+        return;
+      }
+      continue;
     }
+    preparePeek(state, candidate, ctx);
+    emit(ctx, "TURN_STARTED", { playerId: candidate.id });
+    return;
   }
   finishRound(state, ctx, "all-players-finished");
 }
@@ -767,6 +777,7 @@ function finishRound(state, ctx, reason) {
       name: player.name,
       totalScore: player.totalScore,
       roundStatus: player.roundStatus,
+      leftRoom: player.leftRoom === true,
       cards: player.roundCards.map(cardWithDisplay),
     };
   });
@@ -831,8 +842,17 @@ function beginRound(state, ctx, starterId = null) {
   if (!state.players.some((player) => player.id === first)) fail("INVALID_STARTER", "The starting player is not in this game.");
   state.currentPlayerId = first;
   state.starterId = first;
-  preparePeek(state, getPlayer(state, first), ctx);
   emit(ctx, "ROUND_STARTED", { round: state.round, starterId: first });
+  const starter = getPlayer(state, first);
+  if (starter.leftRoom === true) {
+    starter.roundStatus = "stayed";
+    starter.peekedCardId = null;
+    emit(ctx, "PLAYER_STAYED", { playerId: starter.id, forced: true, reason: "left-room" });
+    if (activePlayers(state).length === 0) finishRound(state, ctx, "all-players-finished");
+    else completeTurn(state, ctx);
+  } else {
+    preparePeek(state, starter, ctx);
+  }
 }
 
 function assertHost(state, playerId) {
@@ -866,6 +886,7 @@ export function createGame({
       hasVapt9: false,
       peekNext: false,
       peekedCardId: null,
+      leftRoom: false,
     };
   });
   if (!ids.has(hostId)) fail("INVALID_HOST", "The host must be one of the players.");
@@ -922,6 +943,7 @@ export function addLobbyPlayer(stateInput, player) {
     hasVapt9: false,
     peekNext: false,
     peekedCardId: null,
+    leftRoom: false,
   });
   return state;
 }
@@ -936,12 +958,70 @@ export function removeLobbyPlayer(stateInput, playerId) {
   return state;
 }
 
+function markPlayerLeft(state, playerId, ctx) {
+  const player = getPlayer(state, playerId);
+  if (player.leftRoom === true) return;
+  player.leftRoom = true;
+  player.peekedCardId = null;
+  emit(ctx, "PLAYER_LEFT_ROOM", { playerId });
+
+  // A pending 7/F choice must not retain a player who has left the room.
+  const pending = state.pendingChoice;
+  if (pending?.kind === "target" && ["7", "F"].includes(pending.face)) {
+    pending.options = pending.options.filter((option) => option.id !== playerId);
+    if (pending.options.length === 0) {
+      state.pendingChoice = null;
+      emit(ctx, "CARD_EFFECT_NO_TARGET", { playerId: pending.playerId, face: pending.face });
+      processEffectQueue(state, ctx);
+    }
+  }
+
+  // A leaving player may own a choice that would otherwise freeze the room.
+  // Resolve only this already-started choice sequence with its first legal
+  // option; no background bot or additional network loop is required.
+  for (let guard = 0; guard < 200 && state.pendingChoice?.playerId === playerId; guard += 1) {
+    const choice = state.pendingChoice;
+    if (choice.kind === "alias" && choice.options.length) {
+      resolveAlias(state, playerId, choice.options[0], ctx);
+    } else if (choice.kind === "target" && choice.options.length) {
+      resolveTarget(state, playerId, choice.options[0].id, ctx);
+    } else if (choice.kind === "exchange" && choice.options.length) {
+      const option = choice.options[0];
+      resolveExchange(state, playerId, option.targetId, option.cardId, ctx);
+    } else {
+      state.pendingChoice = null;
+      processEffectQueue(state, ctx);
+    }
+  }
+
+  // If the departing player is currently at a normal decision point, treat
+  // the already-arrived turn as their automatic STAY. If a resolution is in
+  // progress, completeTurn() will auto-STAY them when their next turn arrives.
+  if (state.phase === "turn" && state.currentPlayerId === playerId
+      && !state.flow && !state.pendingChoice && player.roundStatus === "playing") {
+    player.roundStatus = "stayed";
+    emit(ctx, "PLAYER_STAYED", { playerId, forced: true, reason: "left-room" });
+    completeTurn(state, ctx);
+  }
+}
+
 export function dispatch(stateInput, playerId, action) {
   const state = clone(stateInput);
   const ctx = { state, events: [] };
   if (!action || typeof action.type !== "string") fail("INVALID_ACTION", "An action type is required.");
+  const actor = getPlayer(state, playerId);
+  if (actor.leftRoom === true && action.type !== "LEAVE_GAME") {
+    fail("PLAYER_LEFT_ROOM", "You have left this room and can no longer control the game.");
+  }
 
   switch (action.type) {
+    case "LEAVE_GAME": {
+      if (state.phase === "lobby" || state.phase === "finished") {
+        fail("LEAVE_GAME_NOT_ACTIVE", "The game is not in an active round.");
+      }
+      markPlayerLeft(state, playerId, ctx);
+      break;
+    }
     case "START_GAME": {
       assertHost(state, playerId);
       if (state.phase !== "lobby") fail("NOT_IN_LOBBY", "The game is not waiting in a lobby.");
@@ -967,6 +1047,7 @@ export function dispatch(stateInput, playerId, action) {
         hasVapt9: false,
         peekNext: false,
         peekedCardId: null,
+        leftRoom: player.leftRoom === true,
       }));
       state.status = "playing";
       state.phase = "lobby";
@@ -1045,6 +1126,7 @@ export function dispatch(stateInput, playerId, action) {
 
 export function getLegalActions(state, playerId) {
   const player = getPlayer(state, playerId);
+  if (player.leftRoom === true) return [];
   if (state.pendingChoice) {
     if (state.pendingChoice.playerId !== playerId) return [];
     const pending = state.pendingChoice;
@@ -1124,6 +1206,7 @@ export function getPlayerView(state, viewerId) {
         ? player.roundPoints
         : calculatePlayerRoundScore(player).roundPoints,
       roundStatus: player.roundStatus,
+      leftRoom: player.leftRoom === true,
       hasVapt9: player.hasVapt9,
       cards: player.roundCards.map(cardWithDisplay),
     })),

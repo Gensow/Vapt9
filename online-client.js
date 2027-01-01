@@ -57,8 +57,12 @@ export class OnlineClient {
     return payload;
   }
 
-  async createRoom(name, { isPublic = true } = {}) {
-    const result = await this.request("/api/rooms", { name, isPublic: isPublic !== false });
+  async createRoom(name, { isPublic = true, reconnectGraceSeconds = 150 } = {}) {
+    const result = await this.request("/api/rooms", {
+      name,
+      isPublic: isPublic !== false,
+      reconnectGraceSeconds,
+    });
     this.setSession({ roomCode: result.roomCode, playerId: result.playerId, token: result.token, name });
     this.connect();
     return result;

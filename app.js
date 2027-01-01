@@ -23,7 +23,9 @@ let onlineSession = null;
 let isOnline = false;
 let onlineRoomCode = '';
 let onlineRoomIsPublic = true;
+let onlineReconnectGraceSeconds = 150;
 let onlinePlayersOnline = [];
+let onlinePlayersReconnecting = [];
 let onlineRematchRequestCount = 0;
 let onlineHasRequestedRematch = false;
 let onlineMode = 'local';
@@ -85,7 +87,12 @@ function eventToText(event) {
     case 'CARD_FLIPPED': return `${actor}が ${face} をフリップ。`;
     case 'CARD_ACQUIRED': return `${actor}が ${face} を獲得。`;
     case 'CARD_IDENTITY_CHOSEN': return `${actor}がカードを ${event.declaredAs} として獲得。`;
-    case 'PLAYER_STAYED': return `${actor}がステイしました。`;
+    case 'PLAYER_STAYED': return event.reason === 'left-room' ? `${actor}は退出済みのため自動ステイしました。` : `${actor}がステイしました。`;
+    case 'PLAYER_LEFT_ROOM': return `${actor}がルームから退出しました。`;
+    case 'PLAYER_DISCONNECTED': return `${actor}の接続が切れました。再接続を待っています。`;
+    case 'PLAYER_RECONNECTED': return `${actor}が対戦に復帰しました。`;
+    case 'PLAYER_RECONNECT_EXPIRED': return `${event.playerName || actor}の再接続猶予時間が終了しました。`;
+    case 'HOST_CHANGED': return `${playerName(event.hostId)}が新しいホストになりました。`;
     case 'FORCED_STAY': return `${target}はカード4の効果で強制ステイ。`;
     case 'PLAYER_BURST': return `${actor}がバースト！ 獲得カードを失いました。`;
     case 'D_SHIELD_USED': return `${actor}がDを使ってバーストを回避。`;
@@ -129,9 +136,9 @@ function renderPlayers() {
     const busted = player.roundStatus==='busted';
     const cards = player.cards.map(card=>cardMarkup(card,true)).join('');
     const liveRoundScore = isOnline ? player.roundPoints : calculatePlayerRoundScore(game.players.find(p=>p.id===player.id)).roundPoints;
-    const flags = [player.hasVapt9?'<span class="flag vapt">VAPT9 +20</span>':'',busted?'<span class="flag burst">BURST</span>':'',player.roundStatus==='stayed'?'<span class="flag">STAYED</span>':''].join('');
-    return `<article class="player-card ${current?'is-current':''} ${busted?'is-busted':''}" data-player-id="${escapeHtml(player.id)}">
-      <div class="player-card-top"><span class="player-seat" aria-label="席順 ${seatIndex+1}">${String(seatIndex+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(player.name)}${player.id===game.hostId?' ★':''}</span><span class="player-status ${busted?'busted':current||choiceActor?'playing':''}">${choiceActor?'CHOICE':statusText(player.roundStatus)}</span></div>
+    const flags = [player.leftRoom?'<span class="flag left-room">LEFT ROOM</span>':'',isOnline && onlinePlayersReconnecting.includes(player.id) ? '<span class="flag reconnecting">RECONNECTING</span>' : '',player.hasVapt9?'<span class="flag vapt">VAPT9 +20</span>':'',busted?'<span class="flag burst">BURST</span>':'',player.roundStatus==='stayed'?'<span class="flag">STAYED</span>':''].join('');
+    return `<article class="player-card ${current?'is-current':''} ${busted?'is-busted':''} ${player.leftRoom?'is-left-room':''}" data-player-id="${escapeHtml(player.id)}">
+      <div class="player-card-top"><span class="player-seat" aria-label="席順 ${seatIndex+1}">${String(seatIndex+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(player.name)}${player.id===game.hostId?' ★':''}</span><span class="player-status ${player.leftRoom?'left-room':busted?'busted':current||choiceActor?'playing':''}">${player.leftRoom?'LEFT':choiceActor?'CHOICE':statusText(player.roundStatus)}</span></div>
       <div class="player-score-row"><strong class="player-total">${player.totalScore}<small>PTS</small></strong><span class="round-score">+${liveRoundScore} this round</span></div>
       <div class="score-track"><span style="width:${Math.min(100,player.totalScore/game.targetScore*100)}%"></span></div>
       <p class="player-cards-label">CARDS · ${player.cards.length} ${player.cards.length===1?'CARD':'CARDS'}</p>
@@ -263,7 +270,7 @@ function renderRoundResults() {
   const rematchCountMarkup = isOnline ? `<span class="rematch-request-count" aria-live="polite">再戦希望 ${onlineRematchRequestCount}人</span>` : '';
   panel.innerHTML=`${finished?`<div class="winner-banner">🏆 WINNER · ${escapeHtml(winners)}</div>`:''}
     <h2>第${game.roundResults.round}ラウンド結果</h2>
-    <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
+    <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.leftRoom?'退出済み':r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
     ${finished?(isHost?`<div class="next-round-row rematch-actions"><button id="rematchBtn" class="next-round-button hold-action" data-hold-action="rematch" data-hold-duration-ms="400" type="button">同じメンバーで再戦 →</button>${rematchCountMarkup}</div><p class="setup-note rematch-note">メンバーとルームはそのまま、席順を再シャッフルして席順1から新しいゲームを始めます。</p>`:`<div class="next-round-row rematch-actions"><button id="rematchRequestBtn" class="outline-button rematch-request-button ${onlineHasRequestedRematch?'is-requested':''}" type="button" aria-pressed="${onlineHasRequestedRematch?'true':'false'}">${onlineHasRequestedRematch?'再戦希望を取り消す':'再戦希望'}</button><span class="rematch-request-count" aria-live="polite">再戦希望 ${onlineRematchRequestCount}人</span></div><p class="setup-note rematch-note">再戦を希望するとホストに人数が通知されます。再戦を始めるかはホストが決定します。</p>`):isHost?`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`:`<p class="setup-note">ホストが次のラウンドを開始するまでお待ちください。</p>`}`;
 }
 function nextRound() {
@@ -310,7 +317,7 @@ function render() {
   $('lobbyScreen').classList.add('hidden');
   $('gameScreen').classList.remove('hidden');
   $('restartBtn').classList.toggle('hidden', isOnline);
-  $('onlineGameLeaveBtn').classList.toggle('hidden', !isOnline || game.phase !== 'finished');
+  $('onlineGameLeaveBtn').classList.toggle('hidden', !isOnline || game.phase === 'lobby');
   $('onlineGameLeaveBtn').textContent = onlineSession?.playerId === game.hostId ? 'ルームを閉じる' : 'ルームを退出';
   renderPlayers();
   renderChoices();
@@ -425,7 +432,9 @@ function handleOnlineState(message) {
   onlineSession = onlineClient?.session || onlineSession;
   onlineRoomCode = message.roomCode || onlineSession?.roomCode || onlineRoomCode;
   onlineRoomIsPublic = message.isPublic !== false;
+  onlineReconnectGraceSeconds = Number.isInteger(message.reconnectGraceSeconds) ? message.reconnectGraceSeconds : 150;
   onlinePlayersOnline = message.onlinePlayerIds || [];
+  onlinePlayersReconnecting = message.reconnectingPlayerIds || [];
   onlineRematchRequestCount = Number.isInteger(message.rematchRequestCount) ? message.rematchRequestCount : 0;
   onlineHasRequestedRematch = message.hasRequestedRematch === true;
   game = message.view;
@@ -459,16 +468,18 @@ function renderOnlineRoomLobby() {
   $('leaveOnlineRoomBtn').textContent = isHost ? 'ルームを閉じる' : 'ルームを退出';
   $('onlineRoomPlayers').innerHTML = game.players.map((player, index) => {
     const connected = onlinePlayersOnline.includes(player.id);
+    const reconnecting = onlinePlayersReconnecting.includes(player.id);
     const you = player.id === onlineSession?.playerId;
-    return `<div class="online-room-player"><span class="player-number">${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(player.name)}</strong>${player.id === game.hostId ? '<span class="room-host-tag">HOST</span>' : ''}${you ? '<span class="room-you-tag">YOU</span>' : ''}<span class="room-presence ${connected ? 'is-online' : ''}">${connected ? '接続中' : '未接続'}</span></div>`;
+    const presenceText = connected ? '接続中' : reconnecting ? '再接続待ち' : '未接続';
+    return `<div class="online-room-player"><span class="player-number">${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(player.name)}</strong>${player.id === game.hostId ? '<span class="room-host-tag">HOST</span>' : ''}${you ? '<span class="room-you-tag">YOU</span>' : ''}<span class="room-presence ${connected ? 'is-online' : reconnecting ? 'is-reconnecting' : ''}">${presenceText}</span></div>`;
   }).join('');
   $('onlineStartBtn').classList.toggle('hidden', !isHost);
   $('onlineStartBtn').disabled = !isHost || game.players.length < MIN_PLAYERS;
   $('onlineRoomNote').textContent = !onlineRoomIsPublic
-    ? '非公開ルームです。ランダム参加の対象外です。参加者には参加コードを共有してください。'
+    ? `非公開ルームです。ランダム参加の対象外です。再接続猶予は${onlineReconnectGraceSeconds}秒です。参加者には参加コードを共有してください。`
     : isHost
-      ? (game.players.length < MIN_PLAYERS ? 'あと1人以上参加するとゲームを開始できます。' : '参加者が揃ったらゲームを開始してください。')
-      : 'ホストがゲームを開始するまでお待ちください。';
+      ? (game.players.length < MIN_PLAYERS ? `あと1人以上参加するとゲームを開始できます。再接続猶予は${onlineReconnectGraceSeconds}秒です。` : `参加者が揃ったらゲームを開始してください。再接続猶予は${onlineReconnectGraceSeconds}秒です。`)
+      : `ホストがゲームを開始するまでお待ちください。再接続猶予は${onlineReconnectGraceSeconds}秒です。`;
 }
 
 async function createOnlineRoom() {
@@ -482,8 +493,10 @@ async function createOnlineRoom() {
   setOnlineConnectionStatus('ルームを作成しています…');
   try {
     const isPublic = !$('onlinePrivateRoom').checked;
-    const result = await client.createRoom(name, { isPublic });
+    const reconnectGraceSeconds = Number($('onlineReconnectGraceSeconds').value) || 150;
+    const result = await client.createRoom(name, { isPublic, reconnectGraceSeconds });
     onlineRoomIsPublic = result.isPublic !== false;
+    onlineReconnectGraceSeconds = Number.isInteger(result.reconnectGraceSeconds) ? result.reconnectGraceSeconds : 150;
     onlineSession = client.session;
     onlineRoomCode = result.roomCode;
     isOnline = true;
@@ -572,7 +585,9 @@ function handleOnlineRoomClosed(message = 'オンラインルームが終了し�
   onlineSession = null;
   onlineRoomCode = '';
   onlineRoomIsPublic = true;
+  onlineReconnectGraceSeconds = 150;
   onlinePlayersOnline = [];
+  onlinePlayersReconnecting = [];
   onlineRematchRequestCount = 0;
   onlineHasRequestedRematch = false;
   isOnline = false;
@@ -588,7 +603,14 @@ function handleOnlineRoomClosed(message = 'オンラインルームが終了し�
 
 async function leaveOnlineRoom() {
   if (!onlineClient || !onlineSession) return;
-  if (!confirm('このルームから退出しますか？')) return;
+  const isHost = onlineSession.playerId === game?.hostId;
+  const isActiveGame = game && game.phase !== 'lobby' && game.phase !== 'finished';
+  const message = isHost
+    ? 'ルームを解散します。ゲーム中の場合、全員が切断され、対局データも終了します。よろしいですか？'
+    : isActiveGame
+      ? 'ルームから退出します。現在の番が通常操作前ならその場で自動STAYし、それ以外は次に番が来たときに自動STAYします。次のラウンド以降も最初の番で自動STAYし、カード7・Fの対象から外れます。退出しますか？'
+      : 'このルームから退出しますか？';
+  if (!confirm(message)) return;
   const leaveButtons = [$('leaveOnlineRoomBtn'), $('onlineGameLeaveBtn')];
   leaveButtons.forEach((button) => { if (button) button.disabled = true; });
   try {
@@ -598,6 +620,7 @@ async function leaveOnlineRoom() {
     onlineSession = null;
     onlineRoomCode = '';
     onlinePlayersOnline = [];
+    onlinePlayersReconnecting = [];
     onlineRematchRequestCount = 0;
     onlineHasRequestedRematch = false;
     logItems = [];

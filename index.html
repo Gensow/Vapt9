@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d14">
-  <title>Vapt9 — Online Play v0.19.0</title>
+  <title>Vapt9 — Online Play v0.21.0</title>
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,7 +16,7 @@
         <span class="brand-word">VAPT<span>9</span></span>
       </a>
       <div class="topbar-right">
-        <span class="prototype-pill"><i></i> ONLINE PLAY <b>v0.19.0</b></span>
+        <span class="prototype-pill"><i></i> ONLINE PLAY <b>v0.21.0</b></span>
         <button id="rulesBtn" class="outline-button rules-button" type="button" aria-haspopup="dialog" aria-controls="rulesDialog">ルール</button>
         <button id="onlineGameLeaveBtn" class="outline-button hidden" type="button">ルームを閉じる</button>
         <button id="restartBtn" class="ghost-button hidden" type="button">ゲームをリセット</button>
@@ -67,6 +67,16 @@
                   <span>非公開ルームにする</span>
                 </label>
                 <p class="online-private-note">非公開にすると、ランダム参加の候補に表示されません。参加コードを知っている人は参加できます。</p>
+                <label for="onlineReconnectGraceSeconds">切断後の再接続猶予時間</label>
+                <select id="onlineReconnectGraceSeconds" class="online-text-input">
+                  <option value="60">60秒</option>
+                  <option value="90">90秒</option>
+                  <option value="120">120秒</option>
+                  <option value="150" selected>150秒（標準）</option>
+                  <option value="180">180秒</option>
+                  <option value="300">300秒</option>
+                </select>
+                <p class="online-private-note">通信が切れても、この時間内に同じ端末・セッションで再接続すれば対戦に復帰できます。自分から退出した場合は復帰できません。</p>
                 <button id="createRoomBtn" class="primary-button online-submit-button" type="button">ルームを作成 <span>→</span></button>
               </section>
               <section class="online-form-block">
@@ -180,7 +190,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>VAPT9 · ONLINE PLAY <b>v0.19.0</b></span><span>GAME ENGINE <b>v0.8.0</b></span></footer>
+    <footer class="footer"><span>VAPT9 · ONLINE PLAY <b>v0.21.0</b></span><span>GAME ENGINE <b>v0.9.0</b></span></footer>
   </div>
   <dialog id="rulesDialog" class="rules-dialog" aria-labelledby="rulesTitle">
     <div class="rules-modal">
