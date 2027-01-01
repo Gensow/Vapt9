@@ -14,9 +14,17 @@ export function orderTargetOptions(options, players, actorId) {
     });
 }
 
-export function targetChoiceLabel(option, actorId) {
-  if (!Number.isInteger(option.seatNumber) || option.seatNumber < 1) {
-    throw new TypeError(`Missing seat number for target: ${option.id}`);
-  }
-  return `Player ${option.seatNumber}${option.id === actorId ? '(自分)' : ''} を指定`;
+export function targetChoiceLabel(option, actorId, allOptions = []) {
+  // Always identify targets by their actual display name. The immutable
+  // player ID remains the value submitted to the engine (data-target).
+  const displayName = typeof option.name === 'string' && option.name.trim()
+    ? option.name.trim()
+    : `Player ${option.seatNumber}`;
+  const normalizedName = displayName.normalize('NFKC').toLocaleLowerCase();
+  const duplicated = allOptions.some((other) =>
+    other.id !== option.id
+    && String(other.name ?? '').trim().normalize('NFKC').toLocaleLowerCase() === normalizedName
+  );
+  const disambiguator = duplicated ? `（席${option.seatNumber}）` : '';
+  return `${displayName}${disambiguator}${option.id === actorId ? '(自分)' : ''} を指定`;
 }

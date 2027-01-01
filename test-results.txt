@@ -1,224 +1,344 @@
 
-> vapt9-browser-prototype@0.8.0 test
-> node --test vapt9-engine.test.js log-utils.test.js ui.test.js hold-press.test.js
+> vapt9-browser-prototype@0.11.0 test
+> node --test vapt9-engine.test.js log-utils.test.js ui.test.js hold-press.test.js target-choice-utils.test.js
 
 TAP version 13
 # Subtest: hold-to-confirm duration is exactly 400 milliseconds
 ok 1 - hold-to-confirm duration is exactly 400 milliseconds
   ---
-  duration_ms: 1.119952
+  duration_ms: 1.733395
   type: 'test'
   ...
 # Subtest: hold duration rejects invalid timestamps
 ok 2 - hold duration rejects invalid timestamps
   ---
-  duration_ms: 3.400507
+  duration_ms: 0.50257
   type: 'test'
   ...
 # Subtest: game-changing fixed buttons except reset require hold actions
 ok 3 - game-changing fixed buttons except reset require hold actions
   ---
-  duration_ms: 0.214371
+  duration_ms: 0.50201
   type: 'test'
   ...
 # Subtest: dynamic card choices and next-round button require hold actions
 ok 4 - dynamic card choices and next-round button require hold actions
   ---
-  duration_ms: 0.126749
+  duration_ms: 0.234485
   type: 'test'
   ...
 # Subtest: pointer and keyboard releases cancel or confirm the press
 ok 5 - pointer and keyboard releases cancel or confirm the press
   ---
-  duration_ms: 0.22517
+  duration_ms: 0.823116
   type: 'test'
   ...
 # Subtest: hold progress is the only visual cue and no duration text is displayed
 ok 6 - hold progress is the only visual cue and no duration text is displayed
   ---
-  duration_ms: 0.231128
+  duration_ms: 0.546417
   type: 'test'
   ...
 # Subtest: reset remains a normal click and retains the confirmation dialog
 ok 7 - reset remains a normal click and retains the confirmation dialog
   ---
-  duration_ms: 0.309007
+  duration_ms: 0.430242
   type: 'test'
   ...
 # Subtest: non-decision controls remain ordinary click controls
 ok 8 - non-decision controls remain ordinary click controls
   ---
-  duration_ms: 0.255689
+  duration_ms: 0.321407
   type: 'test'
   ...
 # Subtest: pointer press released before the threshold does not confirm
 ok 9 - pointer press released before the threshold does not confirm
   ---
-  duration_ms: 64.282286
+  duration_ms: 80.957558
   type: 'test'
   ...
 # Subtest: holding continuously through the threshold confirms exactly once
 ok 10 - holding continuously through the threshold confirms exactly once
   ---
-  duration_ms: 41.908566
+  duration_ms: 76.683307
   type: 'test'
   ...
 # Subtest: moving outside the button cancels the hold
 ok 11 - moving outside the button cancels the hold
   ---
-  duration_ms: 36.530882
+  duration_ms: 47.214738
   type: 'test'
   ...
 # Subtest: advancing to round 2 keeps only round 1 logs
 ok 12 - advancing to round 2 keeps only round 1 logs
   ---
-  duration_ms: 13.215368
+  duration_ms: 1.799264
   type: 'test'
   ...
 # Subtest: advancing to round 4 removes rounds 1 and 2 and keeps round 3
 ok 13 - advancing to round 4 removes rounds 1 and 2 and keeps round 3
   ---
-  duration_ms: 0.221407
+  duration_ms: 0.293183
   type: 'test'
   ...
 # Subtest: does not keep old entries without matching round metadata
 ok 14 - does not keep old entries without matching round metadata
   ---
-  duration_ms: 0.183959
+  duration_ms: 0.219482
+  type: 'test'
+  ...
+# Subtest: target options are ordered by seat number with self always last
+ok 15 - target options are ordered by seat number with self always last
+  ---
+  duration_ms: 4.096782
+  type: 'test'
+  ...
+# Subtest: self is moved to the end even when the acting player is seat one
+ok 16 - self is moved to the end even when the acting player is seat one
+  ---
+  duration_ms: 0.346535
+  type: 'test'
+  ...
+# Subtest: target labels use actual player names instead of seat numbers
+ok 17 - target labels use actual player names instead of seat numbers
+  ---
+  duration_ms: 1.25547
+  type: 'test'
+  ...
+# Subtest: target labels support custom names and preserve the self marker
+ok 18 - target labels support custom names and preserve the self marker
+  ---
+  duration_ms: 0.240034
+  type: 'test'
+  ...
+# Subtest: duplicate display names are disambiguated by seat while retaining names
+ok 19 - duplicate display names are disambiguated by seat while retaining names
+  ---
+  duration_ms: 0.215426
+  type: 'test'
+  ...
+# Subtest: target choices display names but submit immutable player IDs
+ok 20 - target choices display names but submit immutable player IDs
+  ---
+  duration_ms: 1.601685
+  type: 'test'
+  ...
+# Subtest: long-hold primary action buttons are neon mint while the progress bar stays yellow
+ok 21 - long-hold primary action buttons are neon mint while the progress bar stays yellow
+  ---
+  duration_ms: 0.358222
+  type: 'test'
+  ...
+# Subtest: self target label is highlighted in the existing yellow accent
+ok 22 - self target label is highlighted in the existing yellow accent
+  ---
+  duration_ms: 0.38321
+  type: 'test'
+  ...
+# Subtest: page and package identify Browser v0.11.0
+ok 23 - page and package identify Browser v0.11.0
+  ---
+  duration_ms: 0.839871
   type: 'test'
   ...
 # Subtest: rules button is in the header before reset and is available before game start
-ok 15 - rules button is in the header before reset and is available before game start
+ok 24 - rules button is in the header before reset and is available before game start
   ---
-  duration_ms: 1.679396
+  duration_ms: 2.820861
   type: 'test'
   ...
 # Subtest: rules dialog contains game flow, card effects, scoring, and glossary
-ok 16 - rules dialog contains game flow, card effects, scoring, and glossary
+ok 25 - rules dialog contains game flow, card effects, scoring, and glossary
   ---
-  duration_ms: 0.347183
+  duration_ms: 0.419325
   type: 'test'
   ...
 # Subtest: rules dialog can be opened and closed from its controls and backdrop
-ok 17 - rules dialog can be opened and closed from its controls and backdrop
+ok 26 - rules dialog can be opened and closed from its controls and backdrop
   ---
-  duration_ms: 0.227523
+  duration_ms: 0.331172
   type: 'test'
   ...
 # Subtest: the old generic action hint is removed and current hand is rendered
-ok 18 - the old generic action hint is removed and current hand is rendered
+ok 27 - the old generic action hint is removed and current hand is rendered
   ---
-  duration_ms: 0.213526
+  duration_ms: 0.184429
   type: 'test'
   ...
 # Subtest: current hand styling remains readable on narrow screens
-ok 19 - current hand styling remains readable on narrow screens
+ok 28 - current hand styling remains readable on narrow screens
   ---
-  duration_ms: 0.21644
+  duration_ms: 0.27756
   type: 'test'
   ...
 # Subtest: lobby hero copy matches the user-provided index reference
-ok 20 - lobby hero copy matches the user-provided index reference
+ok 29 - lobby hero copy matches the user-provided index reference
   ---
-  duration_ms: 0.211272
+  duration_ms: 0.588241
+  type: 'test'
+  ...
+# Subtest: lobby UI advertises 2–12 playable players and 3–8 recommended players
+ok 30 - lobby UI advertises 2–12 playable players and 3–8 recommended players
+  ---
+  duration_ms: 1.11597
+  type: 'test'
+  ...
+# Subtest: player cards show randomized seat numbers in current engine order
+ok 31 - player cards show randomized seat numbers in current engine order
+  ---
+  duration_ms: 1.508033
+  type: 'test'
+  ...
+# Subtest: mobile player board stays in two columns and keeps a compact horizontal card rail
+ok 32 - mobile player board stays in two columns and keeps a compact horizontal card rail
+  ---
+  duration_ms: 3.593331
+  type: 'test'
+  ...
+# Subtest: document and header identify the current 0.11.0 build
+ok 33 - document and header identify the current 0.11.0 build
+  ---
+  duration_ms: 2.011691
+  type: 'test'
+  ...
+# Subtest: target options are ordered by seat but labelled with actual names and submitted by ID
+ok 34 - target options are ordered by seat but labelled with actual names and submitted by ID
+  ---
+  duration_ms: 0.348527
+  type: 'test'
+  ...
+# Subtest: neon-mint is applied to yellow long-hold decision buttons only
+ok 35 - neon-mint is applied to yellow long-hold decision buttons only
+  ---
+  duration_ms: 0.262547
   type: 'test'
   ...
 # Subtest: deck contains 136 cards and card counts match their printed points
-ok 21 - deck contains 136 cards and card counts match their printed points
+ok 36 - deck contains 136 cards and card counts match their printed points
   ---
-  duration_ms: 3.439141
+  duration_ms: 2.07444
   type: 'test'
   ...
 # Subtest: digital segment patterns and paired color groups match the supplied design
-ok 22 - digital segment patterns and paired color groups match the supplied design
+ok 37 - digital segment patterns and paired color groups match the supplied design
   ---
-  duration_ms: 1.820687
+  duration_ms: 1.115018
   type: 'test'
   ...
 # Subtest: lobby can be filled and started by the host
-ok 23 - lobby can be filled and started by the host
+ok 38 - lobby can be filled and started by the host
   ---
-  duration_ms: 2.448518
+  duration_ms: 3.8704
   type: 'test'
   ...
 # Subtest: a physical E card declared as 3 scores 3 while retaining its printed value
-ok 24 - a physical E card declared as 3 scores 3 while retaining its printed value
+ok 39 - a physical E card declared as 3 scores 3 while retaining its printed value
   ---
-  duration_ms: 6.230985
+  duration_ms: 2.497371
   type: 'test'
   ...
 # Subtest: a physical 3 card declared as E scores 14
-ok 25 - a physical 3 card declared as E scores 14
+ok 40 - a physical 3 card declared as E scores 14
   ---
-  duration_ms: 0.774463
+  duration_ms: 0.722193
   type: 'test'
   ...
 # Subtest: card 7 completes three forced flips even when D shields the first duplicate
-ok 26 - card 7 completes three forced flips even when D shields the first duplicate
+ok 41 - card 7 completes three forced flips even when D shields the first duplicate
   ---
-  duration_ms: 3.581255
+  duration_ms: 1.938364
   type: 'test'
   ...
 # Subtest: D acquired during a 7 batch can shield a later duplicate in that same batch
-ok 27 - D acquired during a 7 batch can shield a later duplicate in that same batch
+ok 42 - D acquired during a 7 batch can shield a later duplicate in that same batch
   ---
-  duration_ms: 1.986501
+  duration_ms: 2.250757
   type: 'test'
   ...
 # Subtest: a player who bursts during a 7 batch stops the remaining forced flips
-ok 28 - a player who bursts during a 7 batch stops the remaining forced flips
+ok 43 - a player who bursts during a 7 batch stops the remaining forced flips
   ---
-  duration_ms: 3.962247
+  duration_ms: 1.030821
   type: 'test'
   ...
 # Subtest: card 1 can exchange with a player who has already stayed
-ok 29 - card 1 can exchange with a player who has already stayed
+ok 44 - card 1 can exchange with a player who has already stayed
   ---
-  duration_ms: 3.627034
+  duration_ms: 1.163782
   type: 'test'
   ...
 # Subtest: card effects revealed by a 7 batch wait until the batch has finished
-ok 30 - card effects revealed by a 7 batch wait until the batch has finished
+ok 45 - card effects revealed by a 7 batch wait until the batch has finished
   ---
-  duration_ms: 4.41058
+  duration_ms: 1.013725
   type: 'test'
   ...
 # Subtest: card 1 transfers the existing declared identity and score without retriggering effects
-ok 31 - card 1 transfers the existing declared identity and score without retriggering effects
+ok 46 - card 1 transfers the existing declared identity and score without retriggering effects
   ---
-  duration_ms: 1.235576
+  duration_ms: 0.876718
   type: 'test'
   ...
 # Subtest: 2 doubles base card points but does not double 5/8/A additive points
-ok 32 - 2 doubles base card points but does not double 5/8/A additive points
+ok 47 - 2 doubles base card points but does not double 5/8/A additive points
   ---
-  duration_ms: 0.152338
+  duration_ms: 0.16506
   type: 'test'
   ...
 # Subtest: C peek is cleared at round end and never carries into a later round
-ok 33 - C peek is cleared at round end and never carries into a later round
+ok 48 - C peek is cleared at round end and never carries into a later round
   ---
-  duration_ms: 0.638856
+  duration_ms: 0.855736
   type: 'test'
   ...
 # Subtest: C privately reveals the next card at the owner's next turn
-ok 34 - C privately reveals the next card at the owner's next turn
+ok 49 - C privately reveals the next card at the owner's next turn
   ---
-  duration_ms: 0.759311
+  duration_ms: 0.718468
   type: 'test'
   ...
 # Subtest: round end awards Vapt9 bonus and the next round starts with the last flipper
-ok 35 - round end awards Vapt9 bonus and the next round starts with the last flipper
+ok 50 - round end awards Vapt9 bonus and the next round starts with the last flipper
   ---
-  duration_ms: 1.100703
+  duration_ms: 0.695733
   type: 'test'
   ...
-1..35
-# tests 35
+# Subtest: game start supports 12 players and rejects more than 12
+ok 51 - game start supports 12 players and rejects more than 12
+  ---
+  duration_ms: 1.039273
+  type: 'test'
+  ...
+# Subtest: seat order is shuffled at game start and remains stable in later rounds
+ok 52 - seat order is shuffled at game start and remains stable in later rounds
+  ---
+  duration_ms: 1.286347
+  type: 'test'
+  ...
+# Subtest: minimum supported player count remains two and recommended range begins at three
+ok 53 - minimum supported player count remains two and recommended range begins at three
+  ---
+  duration_ms: 0.104829
+  type: 'test'
+  ...
+# Subtest: lobby cannot add a thirteenth player
+ok 54 - lobby cannot add a thirteenth player
+  ---
+  duration_ms: 0.492906
+  type: 'test'
+  ...
+# Subtest: card 4 target selection follows the chosen player's immutable ID after seat randomization
+ok 55 - card 4 target selection follows the chosen player's immutable ID after seat randomization
+  ---
+  duration_ms: 1.799885
+  type: 'test'
+  ...
+1..55
+# tests 55
 # suites 0
-# pass 35
+# pass 55
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 911.816237
+# duration_ms 1110.138319

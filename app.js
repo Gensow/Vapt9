@@ -191,7 +191,7 @@ function renderChoices() {
       const orderedTargets = orderTargetOptions(choice.options, game.players, actorId);
       options=orderedTargets.map(option=>{
         const isSelf = option.id === actorId;
-        const label = targetChoiceLabel(option, actorId);
+        const label = targetChoiceLabel(option, actorId, orderedTargets);
         return `<button class="choice-option target-choice-option hold-action ${isSelf?'is-self-target':''}" data-hold-action="choice" data-action="target" data-target="${escapeHtml(option.id)}" title="${escapeHtml(option.name)}" aria-label="${escapeHtml(label)}"><span class="target-option-label">${escapeHtml(label)}</span></button>`;
       }).join('');
     } else if (choice.kind==='exchange') {
