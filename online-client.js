@@ -56,8 +56,8 @@ export class OnlineClient {
     return payload;
   }
 
-  async createRoom(name) {
-    const result = await this.request("/api/rooms", { name });
+  async createRoom(name, { isPublic = true } = {}) {
+    const result = await this.request("/api/rooms", { name, isPublic: isPublic !== false });
     this.setSession({ roomCode: result.roomCode, playerId: result.playerId, token: result.token, name });
     this.connect();
     return result;
@@ -66,6 +66,13 @@ export class OnlineClient {
   async joinRoom(roomCode, name) {
     const code = String(roomCode || "").trim().toUpperCase();
     const result = await this.request(`/api/rooms/${encodeURIComponent(code)}/join`, { name });
+    this.setSession({ roomCode: result.roomCode, playerId: result.playerId, token: result.token, name });
+    this.connect();
+    return result;
+  }
+
+  async joinRandomRoom(name) {
+    const result = await this.request("/api/rooms/random-join", { name });
     this.setSession({ roomCode: result.roomCode, playerId: result.playerId, token: result.token, name });
     this.connect();
     return result;

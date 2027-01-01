@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d14">
-  <title>Vapt9 — Online Play v0.15.0</title>
+  <title>Vapt9 — Online Play v0.17.0</title>
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,7 +16,7 @@
         <span class="brand-word">VAPT<span>9</span></span>
       </a>
       <div class="topbar-right">
-        <span class="prototype-pill"><i></i> ONLINE PLAY <b>v0.15.0</b></span>
+        <span class="prototype-pill"><i></i> ONLINE PLAY <b>v0.17.0</b></span>
         <button id="rulesBtn" class="outline-button rules-button" type="button" aria-haspopup="dialog" aria-controls="rulesDialog">ルール</button>
         <button id="onlineGameLeaveBtn" class="outline-button hidden" type="button">ルームを閉じる</button>
         <button id="restartBtn" class="ghost-button hidden" type="button">ゲームをリセット</button>
@@ -62,6 +62,11 @@
                 <h3>ルームを作成</h3>
                 <label for="onlineCreateName">あなたのプレイヤー名</label>
                 <input id="onlineCreateName" class="online-text-input" maxlength="24" value="Player 1" autocomplete="nickname">
+                <label class="online-private-toggle" for="onlinePrivateRoom">
+                  <input id="onlinePrivateRoom" type="checkbox">
+                  <span>非公開ルームにする</span>
+                </label>
+                <p class="online-private-note">非公開にすると、ランダム参加の候補に表示されません。参加コードを知っている人は参加できます。</p>
                 <button id="createRoomBtn" class="primary-button online-submit-button" type="button">ルームを作成 <span>→</span></button>
               </section>
               <section class="online-form-block">
@@ -70,7 +75,10 @@
                 <input id="onlineRoomCode" class="online-text-input room-code-input" maxlength="6" placeholder="例：A7K29P" autocomplete="off" autocapitalize="characters">
                 <label for="onlineJoinName">あなたのプレイヤー名</label>
                 <input id="onlineJoinName" class="online-text-input" maxlength="24" value="Player 2" autocomplete="nickname">
-                <button id="joinRoomBtn" class="outline-button online-submit-button" type="button">ルームに参加</button>
+                <button id="joinRoomBtn" class="outline-button online-submit-button" type="button">参加コードでルームに参加</button>
+                <div class="online-random-divider"><span>または</span></div>
+                <button id="randomJoinRoomBtn" class="online-random-button" type="button">ランダムなルームに参加 <span>→</span></button>
+                <p class="online-random-note">上のプレイヤー名を使用し、参加人数が少ない公開ルームを優先して選びます。</p>
               </section>
             </div>
             <p id="onlineConfigNote" class="setup-note">オンラインサーバーに接続します。</p>
@@ -84,6 +92,7 @@
             <div class="room-code-card">
               <span>参加コード</span>
               <strong id="onlineRoomCodeDisplay">------</strong>
+              <span id="onlineRoomVisibility" class="room-visibility-tag">公開ルーム</span>
               <button id="copyRoomCodeBtn" class="outline-button" type="button">コードをコピー</button>
             </div>
             <div id="onlineRoomPlayers" class="online-room-players"></div>
@@ -171,7 +180,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>VAPT9 · ONLINE PLAY <b>v0.15.0</b></span><span>GAME ENGINE <b>v0.7.0</b></span></footer>
+    <footer class="footer"><span>VAPT9 · ONLINE PLAY <b>v0.17.0</b></span><span>GAME ENGINE <b>v0.7.0</b></span></footer>
   </div>
   <dialog id="rulesDialog" class="rules-dialog" aria-labelledby="rulesTitle">
     <div class="rules-modal">

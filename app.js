@@ -22,6 +22,7 @@ let onlineClient = null;
 let onlineSession = null;
 let isOnline = false;
 let onlineRoomCode = '';
+let onlineRoomIsPublic = true;
 let onlinePlayersOnline = [];
 let onlineMode = 'local';
 
@@ -363,7 +364,7 @@ function setLobbyMode(mode) {
   $('modeTabs').classList.remove('hidden');
   const configured = ensureOnlineClient().configured;
   $('onlineConfigNote').textContent = configured
-    ? 'ルームを作成するか、友人から受け取った参加コードを入力してください。'
+    ? 'ルームを作成するか、参加コードで参加、またはランダム参加を選んでください。'
     : 'オンラインサーバーのURLを online-config.js に設定すると利用できます。';
 }
 
@@ -399,6 +400,7 @@ function handleOnlineState(message) {
   isOnline = true;
   onlineSession = onlineClient?.session || onlineSession;
   onlineRoomCode = message.roomCode || onlineSession?.roomCode || onlineRoomCode;
+  onlineRoomIsPublic = message.isPublic !== false;
   onlinePlayersOnline = message.onlinePlayerIds || [];
   game = message.view;
   const events = Array.isArray(message.events) ? message.events : [];
@@ -423,6 +425,9 @@ function renderOnlineRoomLobby() {
   $('onlineEntryPanel').classList.add('hidden');
   $('onlineRoomPanel').classList.remove('hidden');
   $('onlineRoomCodeDisplay').textContent = onlineRoomCode || '------';
+  const visibility = $('onlineRoomVisibility');
+  visibility.textContent = onlineRoomIsPublic ? '公開ルーム' : '非公開ルーム';
+  visibility.classList.toggle('is-private', !onlineRoomIsPublic);
   $('onlineRoomCount').textContent = `${game.players.length} / ${MAX_PLAYERS}`;
   const isHost = onlineSession?.playerId === game.hostId;
   $('leaveOnlineRoomBtn').textContent = isHost ? 'ルームを閉じる' : 'ルームを退出';
@@ -433,9 +438,11 @@ function renderOnlineRoomLobby() {
   }).join('');
   $('onlineStartBtn').classList.toggle('hidden', !isHost);
   $('onlineStartBtn').disabled = !isHost || game.players.length < MIN_PLAYERS;
-  $('onlineRoomNote').textContent = isHost
-    ? (game.players.length < MIN_PLAYERS ? 'あと1人以上参加するとゲームを開始できます。' : '参加者が揃ったらゲームを開始してください。')
-    : 'ホストがゲームを開始するまでお待ちください。';
+  $('onlineRoomNote').textContent = !onlineRoomIsPublic
+    ? '非公開ルームです。ランダム参加の対象外です。参加者には参加コードを共有してください。'
+    : isHost
+      ? (game.players.length < MIN_PLAYERS ? 'あと1人以上参加するとゲームを開始できます。' : '参加者が揃ったらゲームを開始してください。')
+      : 'ホストがゲームを開始するまでお待ちください。';
 }
 
 async function createOnlineRoom() {
@@ -448,7 +455,9 @@ async function createOnlineRoom() {
   $('createRoomBtn').disabled = true;
   setOnlineConnectionStatus('ルームを作成しています…');
   try {
-    const result = await client.createRoom(name);
+    const isPublic = !$('onlinePrivateRoom').checked;
+    const result = await client.createRoom(name, { isPublic });
+    onlineRoomIsPublic = result.isPublic !== false;
     onlineSession = client.session;
     onlineRoomCode = result.roomCode;
     isOnline = true;
@@ -501,9 +510,42 @@ async function joinOnlineRoom() {
   }
 }
 
+async function joinRandomOnlineRoom() {
+  const client = ensureOnlineClient();
+  if (!client.configured) {
+    showToast('オンラインサーバーのURLが未設定です。online-config.js を設定してください。');
+    return;
+  }
+  const name = $('onlineJoinName').value.trim() || 'Player';
+  const button = $('randomJoinRoomBtn');
+  button.disabled = true;
+  button.textContent = '参加可能なルームを探しています…';
+  setOnlineConnectionStatus('参加人数が少ない公開ルームを探しています…');
+  try {
+    const result = await client.joinRandomRoom(name);
+    onlineSession = client.session;
+    onlineRoomCode = result.roomCode;
+    isOnline = true;
+    onlineMode = 'online';
+    $('modeTabs').classList.add('hidden');
+    $('localLobbyPanel').classList.add('hidden');
+    $('onlineLobbyPanel').classList.remove('hidden');
+    $('onlineEntryPanel').classList.add('hidden');
+    $('onlineRoomPanel').classList.remove('hidden');
+    setOnlineConnectionStatus('ルームに参加しました。接続しています…');
+  } catch (error) {
+    showToast(error.message || 'ランダム参加に失敗しました。');
+    setOnlineConnectionStatus('ランダム参加に失敗しました。');
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'ランダムなルームに参加 <span>→</span>';
+  }
+}
+
 function handleOnlineRoomClosed(message = 'オンラインルームが終了しました。') {
   onlineSession = null;
   onlineRoomCode = '';
+  onlineRoomIsPublic = true;
   onlinePlayersOnline = [];
   isOnline = false;
   game = null;
@@ -590,6 +632,7 @@ $('localModeBtn').addEventListener('click', () => setLobbyMode('local'));
 $('onlineModeBtn').addEventListener('click', () => setLobbyMode('online'));
 $('createRoomBtn').addEventListener('click', createOnlineRoom);
 $('joinRoomBtn').addEventListener('click', joinOnlineRoom);
+$('randomJoinRoomBtn').addEventListener('click', joinRandomOnlineRoom);
 $('onlineRoomCode').addEventListener('input', (event) => { event.target.value = event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6); });
 $('copyRoomCodeBtn').addEventListener('click', copyOnlineRoomCode);
 $('leaveOnlineRoomBtn').addEventListener('click', leaveOnlineRoom);
