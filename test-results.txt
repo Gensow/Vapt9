@@ -1,5 +1,5 @@
-Vapt9 Online v0.14.0 - Site test results
+Vapt9 Online v0.15.0 - Site test results
 
 Command: npm test
-Result: 68 tests passed, 0 failed.
-Coverage: hold controls, log retention, target labels, rules UI, 2-12 player configuration, seat randomization, game rules, round scoring, card effects, online client, session restoration, and room expiry.
+Result: 71 tests passed, 0 failed.
+Coverage: hold controls, log retention, target labels, rules UI, 2-12 player configuration, seat randomization, game rules, live provisional scoring, round scoring, card effects, online client, session restoration, and room expiry.

@@ -75,8 +75,8 @@ test('mobile player board stays in two columns and keeps a compact horizontal ca
 
 
 test('document and header identify the current online build and expose local/online modes', () => {
-  assert.match(html, /<title>Vapt9 — Online Play v0\.14\.0<\/title>/);
-  assert.match(html, /ONLINE PLAY <b>v0\.14\.0<\/b>/);
+  assert.match(html, /<title>Vapt9 — Online Play v0\.15\.0<\/title>/);
+  assert.match(html, /ONLINE PLAY <b>v0\.15\.0<\/b>/);
   assert.match(html, /id=\"localModeBtn\"/);
   assert.match(html, /id=\"onlineModeBtn\"/);
   assert.match(html, /id=\"onlineRoomCode\"/);

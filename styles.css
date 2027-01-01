@@ -320,7 +320,7 @@
 }
 .choice-option.target-choice-option.is-self-target .option-detail{color:rgba(2,232,208,.78)}
 
-/* Online lobby and connection status (Browser v0.14.0) */
+/* Online lobby and connection status (Browser v0.15.0) */
 .lobby-mode-tabs{display:flex;gap:8px;margin:0 auto 16px;width:min(100%,620px);padding:4px;background:#0d1721;border:1px solid #293849;border-radius:12px}
 .mode-tab{flex:1;border:1px solid transparent;border-radius:8px;background:transparent;color:#91a5b6;padding:11px 14px;font-size:13px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
 .mode-tab.is-active{background:#1b2a38;border-color:#405365;color:#f0f5f8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.025)}

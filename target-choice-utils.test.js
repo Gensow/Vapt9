@@ -85,8 +85,8 @@ test('card 1 exchange UI omits redundant alias-display note', () => {
   assert.match(app, /<small class="option-detail">\$\{option\.points\}p<\/small>/);
 });
 
-test('page identifies Online Play v0.14.0 and exposes online/local modes', () => {
-  assert.match(html, /Online Play v0\.14\.0/);
+test('page identifies Online Play v0.15.0 and exposes online/local modes', () => {
+  assert.match(html, /Online Play v0\.15\.0/);
   assert.match(html, /id="onlineModeBtn"/);
   assert.match(html, /id="localModeBtn"/);
 });

@@ -10,7 +10,7 @@
  * - `colorGroup` is presentation metadata and never affects game rules.
  */
 
-export const ENGINE_VERSION = "0.6.0";
+export const ENGINE_VERSION = "0.7.0";
 export const TARGET_SCORE = 251;
 export const MIN_PLAYERS = 2;
 export const RECOMMENDED_MIN_PLAYERS = 3;
@@ -1076,7 +1076,12 @@ export function getPlayerView(state, viewerId) {
       id: player.id,
       name: player.name,
       totalScore: player.totalScore,
-      roundPoints: player.roundPoints,
+      // Publish the live provisional score during a round. The stored
+      // roundPoints value is committed at round end, so it remains authoritative
+      // for the results screen after cards have moved to the trash.
+      roundPoints: state.roundResults
+        ? player.roundPoints
+        : calculatePlayerRoundScore(player).roundPoints,
       roundStatus: player.roundStatus,
       hasVapt9: player.hasVapt9,
       cards: player.roundCards.map(cardWithDisplay),

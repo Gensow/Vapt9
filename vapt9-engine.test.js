@@ -544,3 +544,60 @@ test("card 4 target selection follows the chosen player's immutable ID after sea
   assert.equal(result.state.players.find((player) => player.id === "p4").roundStatus, "stayed");
   assertInvariants(result.state);
 });
+
+test("online player view updates provisional round points from current cards before round end", () => {
+  const game = makeGame(2, "live-round-score-view");
+  const player = game.players.find((item) => item.id === "p1");
+  player.roundCards = [
+    { ...pullFace(game, "2"), declaredAs: "2" },
+    { ...pullFace(game, "5"), declaredAs: "5" },
+    { ...pullFace(game, "8"), declaredAs: "8" },
+    { ...pullFace(game, "A"), declaredAs: "A" },
+    { ...pullFace(game, "E"), declaredAs: "3" },
+  ];
+
+  // 2 doubles base points (28 -> 56); 5/8/A add 6 points per card (30).
+  // The stored score remains uncommitted until round end, but the player view
+  // must already show the live provisional total.
+  assert.equal(player.roundPoints, 0);
+  const viewerState = getPlayerView(game, "p2");
+  assert.equal(viewerState.players.find((item) => item.id === "p1").roundPoints, 86);
+  assert.equal(player.roundPoints, 0, "provisional display must not mutate the authoritative stored score");
+});
+
+test("live player view includes Vapt9 bonus and keeps busted players at zero", () => {
+  const game = makeGame(2, "live-round-score-special-status");
+  const achiever = game.players.find((item) => item.id === "p1");
+  achiever.roundCards = [
+    { ...pullFace(game, "1"), declaredAs: "1" },
+    { ...pullFace(game, "2"), declaredAs: "2" },
+    { ...pullFace(game, "4"), declaredAs: "4" },
+  ];
+  achiever.hasVapt9 = true;
+
+  const busted = game.players.find((item) => item.id === "p2");
+  busted.roundCards = [{ ...pullFace(game, "G"), declaredAs: "G" }];
+  busted.roundStatus = "busted";
+
+  const viewerState = getPlayerView(game, "p2");
+  assert.equal(viewerState.players.find((item) => item.id === "p1").roundPoints, 34);
+  assert.equal(viewerState.players.find((item) => item.id === "p2").roundPoints, 0);
+});
+
+test("round results keep the committed score after cards move to the trash", () => {
+  const game = makeGame(2, "live-score-finalized-view");
+  const player = game.players.find((item) => item.id === "p1");
+  player.roundCards = [{ ...pullFace(game, "8"), declaredAs: "8" }];
+  player.roundPoints = 8;
+  player.totalScore = 8;
+  player.roundStatus = "stayed";
+  game.players.find((item) => item.id === "p2").roundStatus = "stayed";
+  game.phase = "betweenRounds";
+  game.status = "playing";
+  game.roundResults = { round: 1, results: [{ playerId: "p1", roundPoints: 8 }] };
+  player.roundCards = [];
+
+  const viewerState = getPlayerView(game, "p2");
+  assert.equal(viewerState.players.find((item) => item.id === "p1").roundPoints, 8);
+});
+
