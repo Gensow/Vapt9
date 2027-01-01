@@ -4,6 +4,13 @@ export function hasHeldLongEnough(startedAt, now, durationMs = HOLD_DURATION_MS)
   return Number.isFinite(startedAt) && Number.isFinite(now) && now - startedAt >= durationMs;
 }
 
+export function getButtonHoldDuration(button, fallbackMs = HOLD_DURATION_MS) {
+  const raw = button?.dataset?.holdDurationMs;
+  if (raw === undefined || raw === null || raw === '') return fallbackMs;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallbackMs;
+}
+
 /**
  * Convert buttons marked with [data-hold-action] into press-and-hold controls.
  * A press is cancelled when released early, cancelled by the browser, or moved
@@ -52,7 +59,7 @@ export function installHoldToConfirm({ root = document, onConfirm, durationMs = 
     if (active !== state || typeof requestAnimationFrame !== 'function') return;
     const tick = () => {
       if (active !== state) return;
-      const progress = Math.min(1, (now() - state.startedAt) / durationMs);
+      const progress = Math.min(1, (now() - state.startedAt) / state.durationMs);
       state.button.style.setProperty('--hold-progress', String(progress));
       if (progress >= 1) complete(state);
       else state.frame = requestAnimationFrame(tick);
@@ -67,6 +74,7 @@ export function installHoldToConfirm({ root = document, onConfirm, durationMs = 
       button,
       source,
       startedAt: now(),
+      durationMs: getButtonHoldDuration(button, durationMs),
       completed: false,
       timer: null,
       frame: 0,
@@ -74,7 +82,7 @@ export function installHoldToConfirm({ root = document, onConfirm, durationMs = 
     active = state;
     button.classList.add('is-holding');
     button.style.setProperty('--hold-progress', '0');
-    state.timer = setTimeout(() => complete(state), durationMs);
+    state.timer = setTimeout(() => complete(state), state.durationMs);
     animate(state);
   };
 
@@ -101,7 +109,7 @@ export function installHoldToConfirm({ root = document, onConfirm, durationMs = 
     if (!active || active.source.type !== 'pointer' || active.source.id !== event.pointerId) return;
     const state = active;
     const inside = isInside(state.button, event.clientX, event.clientY);
-    if (inside && hasHeldLongEnough(state.startedAt, now(), durationMs)) complete(state);
+    if (inside && hasHeldLongEnough(state.startedAt, now(), state.durationMs)) complete(state);
     else clear(state);
   });
 
@@ -120,7 +128,7 @@ export function installHoldToConfirm({ root = document, onConfirm, durationMs = 
   root.addEventListener('keyup', (event) => {
     if (!active || active.source.type !== 'keyboard' || active.source.key !== event.key) return;
     const state = active;
-    if (hasHeldLongEnough(state.startedAt, now(), durationMs)) complete(state);
+    if (hasHeldLongEnough(state.startedAt, now(), state.durationMs)) complete(state);
     else clear(state);
     event.preventDefault();
   });

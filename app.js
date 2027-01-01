@@ -82,12 +82,11 @@ function eventToText(event) {
     case 'CARD_EXCHANGED': return `${playerName(event.sourcePlayerId)}と${playerName(event.targetPlayerId)}がカードを交換。`;
     case 'FLIP_BATCH_STARTED': return `${actor}に${event.count}枚の強制フリップ。`;
     case 'FLIP_BATCH_COMPLETED': return `${actor}の強制フリップが終了（${event.flippedCount}枚）。`;
-    case 'FORCED_FLIP_QUEUED': return `${playerName(event.sourcePlayerId)}のカード${event.face}：${playerName(event.targetPlayerId)}への強制フリップを予約。`;
     case 'FORCED_FLIP_ORDERED': return `${playerName(event.targetPlayerId)}への強制フリップを順番に開始。`;
     case 'FORCED_FLIP_SKIPPED': return `${playerName(event.targetPlayerId)}への強制フリップは対象条件を満たさずスキップ。`;
     case 'CARD_PEEKED': return `${actor}がCの効果で山札の一番上を確認。`;
     case 'C_PEEK_ARMED': return `${actor}は次の通常ターンに山札を確認できます。`;
-    case 'VAPT9_SUCCESS': return `${actor}がヴァプチ9達成！ +20点。`;
+    case 'VAPT9_SUCCESS': return `${actor}がヴァプチ9達成！ ${(event.hand || []).join(',')}`;
     case 'ROUND_ENDED': return `第${event.round}ラウンド終了。得点を集計しました。`;
     case 'GAME_FINISHED': return `ゲーム終了！ 優勝：${event.winnerIds.map(playerName).join(' / ')}`;
     case 'TRASH_RECYCLED': return `トラッシュの${event.cardCount}枚をシャッフルして山札へ戻しました。`;
@@ -184,7 +183,7 @@ function renderChoices() {
     if (choice.kind==='alias') {
       title='数字の表記を選択';
       description=`${choice.card.face}のカードを、どちらの数字として獲得しますか？`;
-      options=choice.options.map(value=>`<button class="choice-option hold-action" data-hold-action="choice" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points}p</small></button>`).join('');
+      options=choice.options.map(value=>`<button class="choice-option hold-action" data-hold-action="choice" data-hold-duration-ms="250" data-action="alias" data-value="${value}">${svgFor(value,'choice-digit')}<span>${value}として獲得</span><small class="option-detail">${CARD_DEFS[value].points}p</small></button>`).join('');
     } else if (choice.kind==='target') {
       title=`カード${choice.face}：対象を選択`;
       description=choice.face==='4'?'強制ステイさせるプレイヤーを選んでください。':`強制フリップさせるプレイヤーを選んでください。自分自身も指定できます。`;
@@ -239,7 +238,7 @@ function renderRoundResults() {
   panel.innerHTML=`${finished?`<div class="winner-banner">🏆 WINNER · ${escapeHtml(winners)}</div>`:''}
     <h2>第${game.roundResults.round}ラウンド結果</h2>
     <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
-    ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" type="button">次のラウンドへ →</button></div>`}`;
+    ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`}`;
 }
 function nextRound() {
   if (!game || game.phase !== 'betweenRounds') return;

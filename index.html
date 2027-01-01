@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d14">
-  <title>Vapt9 — Browser Prototype v0.11.0</title>
+  <title>Vapt9 — Browser Prototype v0.12.0</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
         <span class="brand-word">VAPT<span>9</span></span>
       </a>
       <div class="topbar-right">
-        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.11.0</b></span>
+        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.12.0</b></span>
         <button id="rulesBtn" class="outline-button rules-button" type="button" aria-haspopup="dialog" aria-controls="rulesDialog">ルール</button>
         <button id="restartBtn" class="ghost-button hidden" type="button">ゲームをリセット</button>
       </div>
@@ -39,7 +39,7 @@
           <div id="playerInputs" class="player-inputs"></div>
           <div class="setup-actions">
             <button id="addPlayerBtn" class="outline-button" type="button">＋ プレイヤーを追加</button>
-            <button id="startGameBtn" class="primary-button hold-action" data-hold-action="start-game" type="button">ゲーム開始 <span>→</span></button>
+            <button id="startGameBtn" class="primary-button hold-action" data-hold-action="start-game" data-hold-duration-ms="250" type="button">ゲーム開始 <span>→</span></button>
           </div>
           <p class="setup-note">2～12人でプレイできます。推奨人数は3～8人です。ゲーム開始時に席順はランダムに決まります。</p>
         </div>
@@ -93,7 +93,7 @@
                 </div>
                 <div id="turnActions" class="turn-actions">
                   <button id="flipBtn" class="flip-button hold-action" data-hold-action="flip" type="button" disabled><span class="button-symbol">＋</span><span>FLIP</span></button>
-                  <button id="stayBtn" class="stay-button hold-action" data-hold-action="stay" type="button" disabled><span class="button-symbol">Ⅱ</span><span>STAY</span></button>
+                  <button id="stayBtn" class="stay-button hold-action" data-hold-action="stay" data-hold-duration-ms="700" type="button" disabled><span class="button-symbol">Ⅱ</span><span>STAY</span></button>
                 </div>
                 <div id="choicePanel" class="choice-panel hidden"></div>
                 <div class="action-footnote" id="actionFootnote">カード効果の選択が発生すると、ここに選択肢が表示されます。</div>
@@ -119,7 +119,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.11.0</b></span><span>GAME ENGINE <b>v0.5.0</b></span></footer>
+    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.12.0</b></span><span>GAME ENGINE <b>v0.6.0</b></span></footer>
   </div>
   <dialog id="rulesDialog" class="rules-dialog" aria-labelledby="rulesTitle">
     <div class="rules-modal">
@@ -177,7 +177,7 @@
             <div><b>D</b><p>重複によるバーストを1回回避します。Dと重複カードはトラッシュへ送られ、通常の番は終了します。7の連続フリップ中なら、残りのフリップを続けます。</p></div>
             <div><b>F</b><p>自分を含むプレイ中のプレイヤー1人に、1枚フリップさせます。</p></div>
           </div>
-          <p class="rules-note">7・Fで複数枚をめくった場合、指定枚数をめくり終えてから、めくった順にカード効果を処理します。複数の対象がある場合は、効果を発生させたプレイヤーから時計回りに近い対象から処理します。</p>
+          <p class="rules-note">7・Fで複数枚をめくった場合、指定枚数をめくり終えてから、そのプレイヤーが獲得したカードの効果を獲得順に処理します。4・7・Fなどは、それぞれ対象の選択と効果の適用を完了してから次の効果へ進みます。7・Fの対象となった複数のプレイヤーが獲得時効果を得ていた場合は、対象プレイヤーの席順が小さい方から順に処理します。</p>
         </section>
         <section class="rules-section">
           <h3><span>05</span> 用語</h3>
