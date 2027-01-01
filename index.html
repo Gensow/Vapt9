@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d14">
-  <title>Vapt9 — Browser Prototype v0.8.0</title>
+  <title>Vapt9 — Browser Prototype v0.9.0</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
         <span class="brand-word">VAPT<span>9</span></span>
       </a>
       <div class="topbar-right">
-        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.8.0</b></span>
+        <span class="prototype-pill"><i></i> BROWSER PROTOTYPE <b>v0.9.0</b></span>
         <button id="rulesBtn" class="outline-button rules-button" type="button" aria-haspopup="dialog" aria-controls="rulesDialog">ルール</button>
         <button id="restartBtn" class="ghost-button hidden" type="button">ゲームをリセット</button>
       </div>
@@ -34,14 +34,14 @@
               <p class="eyebrow">LOCAL TABLE</p>
               <h2>プレイヤー設定</h2>
             </div>
-            <span class="player-count" id="playerCount">4 / 8</span>
+            <span class="player-count" id="playerCount">4 / 12</span>
           </div>
           <div id="playerInputs" class="player-inputs"></div>
           <div class="setup-actions">
             <button id="addPlayerBtn" class="outline-button" type="button">＋ プレイヤーを追加</button>
             <button id="startGameBtn" class="primary-button hold-action" data-hold-action="start-game" type="button">ゲーム開始 <span>→</span></button>
           </div>
-          <p class="setup-note">2～8人でプレイできます。推奨人数は3～8人です。</p>
+          <p class="setup-note">2～12人でプレイできます。推奨人数は3～8人です。ゲーム開始時に席順はランダムに決まります。</p>
         </div>
         <div class="feature-strip">
           <div><span class="feature-icon">01</span><span>1ターン1枚</span></div>
@@ -119,7 +119,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.8.0</b></span><span>GAME ENGINE <b>v0.3.0</b></span></footer>
+    <footer class="footer"><span>VAPT9 · LOCAL BROWSER PROTOTYPE <b>v0.9.0</b></span><span>GAME ENGINE <b>v0.5.0</b></span></footer>
   </div>
   <dialog id="rulesDialog" class="rules-dialog" aria-labelledby="rulesTitle">
     <div class="rules-modal">
@@ -134,7 +134,7 @@
         <section class="rules-section">
           <h3><span>01</span> ゲームの準備</h3>
           <ul>
-            <li>2～8人でプレイできます。推奨人数は3～8人です。</li>
+            <li>2～12人でプレイできます。推奨人数は3～8人です。ゲーム開始時に席順はランダムに決まります。</li>
             <li>全員で136枚の共通山札を使用します。カードは数字が大きいほど枚数も多く、各カードの数字と同じ枚数が入っています。</li>
             <li>最初のスタートプレイヤーを決め、時計回りに順番を進めます。</li>
           </ul>

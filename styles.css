@@ -163,3 +163,126 @@
 .hold-action.hold-complete{filter:brightness(1.16)}
 .hold-action:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.hold-action{transition:none!important}}
+
+/* v0.9.0: 12-player table and mobile-first player overview */
+.player-card-top{min-width:0}
+.player-seat{display:inline-grid;place-items:center;flex:0 0 24px;width:24px;height:21px;border:1px solid #405365;border-radius:6px;background:#0b141e;color:#9dafbf;font:700 9px 'Arial Narrow','Roboto Condensed',sans-serif;letter-spacing:.05em}
+.player-name{flex:1;min-width:0}
+@media(min-width:701px) and (max-width:1100px){
+  .players-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:701px){
+  .setup-card{width:min(100%,780px)}
+  .player-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .game-main-column{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"status" "players" "play" "results";
+    gap:12px;
+  }
+  .game-main-column>.table-status-bar{grid-area:status;margin:0}
+  .game-main-column>.players-section{grid-area:players;margin:0;min-width:0}
+  .game-main-column>.play-zone{grid-area:play;margin:0;min-width:0}
+  .game-main-column>.round-result-panel{grid-area:results;margin:0}
+  .players-heading{margin:0 0 9px}
+  .players-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .player-card{padding:9px 9px 8px;border-radius:11px;min-width:0}
+  .player-card-top{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto auto;column-gap:6px;row-gap:5px;align-items:center}
+  .player-seat{grid-column:1;grid-row:1;width:22px;height:20px;font-size:8px}
+  .player-name{grid-column:2;grid-row:1;font-size:11px;line-height:1.25}
+  .player-status{grid-column:1 / -1;grid-row:2;justify-self:start;font-size:8px;padding:2px 6px}
+  .player-score-row{margin-top:8px;gap:4px;align-items:baseline}
+  .player-total{font-size:23px}
+  .player-total small{font-size:8px;margin-left:3px}
+  .round-score{font-size:10px;white-space:nowrap}
+  .score-track{margin-top:6px}
+  .player-cards-label{font-size:8px;margin:8px 0 5px}
+  .mini-cards{display:flex;flex-wrap:nowrap;gap:5px;min-height:48px;overflow-x:auto;overflow-y:hidden;padding:0 1px 5px;scrollbar-width:thin;scrollbar-color:#43576a transparent;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .mini-card-item{width:29px;gap:2px}
+  .mini-card{width:28px;height:36px;border-radius:4px}
+  .mini-card svg{width:20px;height:29px}
+  .mini-card-points{font-size:7px}
+  .no-cards{font-size:9px;white-space:nowrap}
+  .player-flags{margin-top:5px;gap:4px}
+  .flag{font-size:7px;padding:2px 4px}
+  .history-section{margin-top:12px}
+  .event-log{max-height:220px}
+  .has-active-turn .action-panel{
+    position:fixed;
+    z-index:30;
+    left:max(10px,env(safe-area-inset-left));
+    right:max(10px,env(safe-area-inset-right));
+    bottom:calc(env(safe-area-inset-bottom) + 8px);
+    width:auto;
+    max-width:760px;
+    max-height:min(42vh,340px);
+    margin:0 auto;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:12px 13px 11px;
+    border-color:#536779;
+    background:rgba(13,22,32,.97);
+    box-shadow:0 12px 38px rgba(0,0,0,.55),0 0 0 1px rgba(232,240,90,.07);
+    backdrop-filter:blur(14px);
+  }
+  .has-active-turn .game-main-column{padding-bottom:calc(min(42vh,340px) + 20px + env(safe-area-inset-bottom))}
+  .has-active-turn .action-panel-heading{display:flex;flex-direction:column;gap:3px}
+  .has-active-turn .action-panel-heading .eyebrow{font-size:8px;margin:0}
+  .has-active-turn .action-panel-heading h2{font-size:15px;line-height:1.25}
+  .has-active-turn .action-panel-heading p{font-size:10px;line-height:1.4;margin:0}
+  .has-active-turn .current-hand{margin-top:5px!important;padding:6px 8px;font-size:10px!important}
+  .has-active-turn .current-hand strong{font-size:12px}
+  .has-active-turn .turn-actions{gap:8px;margin:9px 0 0}
+  .has-active-turn .flip-button,.has-active-turn .stay-button{min-height:52px;font-size:13px;border-radius:8px}
+  .has-active-turn .button-symbol{font-size:21px}
+  .has-active-turn .action-footnote{display:none}
+  .has-active-turn .choice-panel{margin:8px 0 0;gap:6px}
+  .has-active-turn .choice-prompt{font-size:11px}
+  .has-active-turn .choice-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .has-active-turn .choice-option{min-width:0;min-height:42px;padding:7px 8px;font-size:10px;justify-content:flex-start;overflow-wrap:anywhere}
+  .has-active-turn .choice-option .choice-digit{width:19px;height:28px}
+  .has-active-turn .choice-option .option-detail{font-size:8px}
+  .deck-panel{padding:13px}
+  .deck-stage{height:104px}
+  .deck-card,.deck-shadow{width:67px;height:94px}
+  .deck-art-wrap{flex-basis:90px;width:90px;height:100px}
+  .deck-score-target>strong{font-size:27px}
+  .table-status-bar{gap:8px}
+  .turn-indicator{font-size:11px;min-width:0}
+  .pile-stats{gap:9px;white-space:nowrap}
+}
+@media(min-width:520px) and (max-width:700px){
+  .players-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:380px){
+  .app-shell{padding:0 9px}
+  .players-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .player-card{padding:8px 7px}
+  .player-name{font-size:10px}
+  .player-total{font-size:21px}
+  .round-score{font-size:9px}
+  .pile-stats{gap:7px;font-size:8px}
+  .pile-stats b{font-size:12px}
+  .has-active-turn .action-panel{left:7px;right:7px;padding:10px}
+}
+
+@media(max-width:700px){
+  .player-inputs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .player-input-row{gap:5px}
+  .player-number{width:23px;height:24px;font-size:10px}
+  .player-input-row input{padding:8px 7px;font-size:11px}
+  .remove-player{padding:1px;font-size:16px}
+  .setup-actions{flex-wrap:wrap}
+  .setup-actions>.outline-button,.setup-actions>.primary-button{flex:1 1 auto;min-width:0}
+}
+@media(max-width:360px){
+  .player-inputs{grid-template-columns:1fr}
+}
+
+/* Mobile refinements: preserve status readability and avoid an oversized action dock. */
+.player-card.is-busted{opacity:.72}
+@media(max-width:700px){
+  .has-active-turn .action-panel{min-height:0;justify-content:flex-start}
+}

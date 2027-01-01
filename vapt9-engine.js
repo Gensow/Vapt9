@@ -10,11 +10,11 @@
  * - `colorGroup` is presentation metadata and never affects game rules.
  */
 
-export const ENGINE_VERSION = "0.3.0";
+export const ENGINE_VERSION = "0.5.0";
 export const TARGET_SCORE = 251;
 export const MIN_PLAYERS = 2;
 export const RECOMMENDED_MIN_PLAYERS = 3;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 12;
 export const VAPT9_BONUS = 20;
 
 // The segment patterns are exactly the patterns supplied for Vapt9.
@@ -126,6 +126,23 @@ function shuffleInPlace(state, array) {
     [array[i], array[j]] = [array[j], array[i]];
   }
   return array;
+}
+
+function randomizeSeats(state, ctx) {
+  if (state.seatsRandomized) return;
+  if (!state.randomizeSeatsOnStart) {
+    state.seatsRandomized = true;
+    return;
+  }
+  const originalOrder = state.players.map((player) => player.id);
+  shuffleInPlace(state, state.players);
+  // Avoid the rare identity permutation so a started game always visibly
+  // differs from the order entered in the lobby.
+  if (state.players.length > 1 && state.players.every((player, index) => player.id === originalOrder[index])) {
+    [state.players[0], state.players[1]] = [state.players[1], state.players[0]];
+  }
+  state.seatsRandomized = true;
+  emit(ctx, "SEATS_RANDOMIZED", { playerIds: state.players.map((player) => player.id) });
 }
 
 export function createDeck() {
@@ -852,6 +869,7 @@ export function createGame({
   firstPlayerId = null,
   autoStart = true,
   targetScore = TARGET_SCORE,
+  randomizeSeatsOnStart = true,
 } = {}) {
   if (!Array.isArray(players) || players.length === 0) fail("INVALID_PLAYERS", "At least one player is required.");
   if (players.length > MAX_PLAYERS) fail("TOO_MANY_PLAYERS", `Vapt9 supports up to ${MAX_PLAYERS} players.`);
@@ -884,6 +902,8 @@ export function createGame({
     phase: autoStart ? "turn" : "lobby",
     hostId,
     players: normalizedPlayers,
+    randomizeSeatsOnStart: Boolean(randomizeSeatsOnStart),
+    seatsRandomized: false,
     drawPile: [],
     trash: [],
     round: 0,
@@ -902,8 +922,9 @@ export function createGame({
 
   if (autoStart) {
     if (players.length < MIN_PLAYERS) fail("NOT_ENOUGH_PLAYERS", `At least ${MIN_PLAYERS} players are required to start.`);
-    const starter = firstPlayerId ?? state.players[Math.floor(random01(state) * state.players.length)].id;
     const ctx = { state, events: [] };
+    randomizeSeats(state, ctx);
+    const starter = firstPlayerId ?? state.players[Math.floor(random01(state) * state.players.length)].id;
     beginRound(state, ctx, starter);
   }
   return state;
@@ -949,6 +970,7 @@ export function dispatch(stateInput, playerId, action) {
       assertHost(state, playerId);
       if (state.phase !== "lobby") fail("NOT_IN_LOBBY", "The game is not waiting in a lobby.");
       if (state.players.length < MIN_PLAYERS) fail("NOT_ENOUGH_PLAYERS", `At least ${MIN_PLAYERS} players are required to start.`);
+      randomizeSeats(state, ctx);
       const starter = action.firstPlayerId ?? state.players[Math.floor(random01(state) * state.players.length)].id;
       beginRound(state, ctx, starter);
       break;

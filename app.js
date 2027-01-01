@@ -1,6 +1,6 @@
 import {
   createGame, dispatch, getPlayerView, calculatePlayerRoundScore,
-  DIGITAL_SEGMENTS, COLOR_GROUP, CARD_DEFS,
+  DIGITAL_SEGMENTS, COLOR_GROUP, CARD_DEFS, MIN_PLAYERS, MAX_PLAYERS,
 } from './vapt9-engine.js';
 import { retainPreviousRoundLogs } from './log-utils.js';
 import { installHoldToConfirm } from './hold-press.js';
@@ -68,6 +68,7 @@ function eventToText(event) {
   const target = playerName(event.targetPlayerId || event.targetId);
   const face = event.card?.displayFace || event.card?.face || event.face || event.duplicateCard?.displayFace || '';
   switch(event.type) {
+    case 'SEATS_RANDOMIZED': return 'ゲーム開始時の席順をランダムに決定しました。';
     case 'ROUND_STARTED': return `第${event.round}ラウンド開始。${playerName(event.starterId)}からスタート。`;
     case 'TURN_STARTED': return `${actor}の番です。`;
     case 'CARD_FLIPPED': return `${actor}が ${face} をフリップ。`;
@@ -105,7 +106,7 @@ function renderLog() {
 function renderPlayers() {
   const viewId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId || game.players[0].id;
   const view = getPlayerView(game, viewId);
-  $('playersGrid').innerHTML = view.players.map(player=>{
+  $('playersGrid').innerHTML = view.players.map((player, seatIndex)=>{
     const activeActorId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId;
     const current = game.phase==='turn' && activeActorId===player.id;
     const choiceActor = game.pendingChoice?.playerId===player.id;
@@ -113,8 +114,8 @@ function renderPlayers() {
     const cards = player.cards.map(card=>cardMarkup(card,true)).join('');
     const liveRoundScore = calculatePlayerRoundScore(game.players.find(p=>p.id===player.id)).roundPoints;
     const flags = [player.hasVapt9?'<span class="flag vapt">VAPT9 +20</span>':'',busted?'<span class="flag burst">BURST</span>':'',player.roundStatus==='stayed'?'<span class="flag">STAYED</span>':''].join('');
-    return `<article class="player-card ${current?'is-current':''} ${busted?'is-busted':''}">
-      <div class="player-card-top"><span class="player-name">${escapeHtml(player.name)}${player.id===game.hostId?' ★':''}</span><span class="player-status ${busted?'busted':current||choiceActor?'playing':''}">${choiceActor?'CHOICE':statusText(player.roundStatus)}</span></div>
+    return `<article class="player-card ${current?'is-current':''} ${busted?'is-busted':''}" data-player-id="${escapeHtml(player.id)}">
+      <div class="player-card-top"><span class="player-seat" aria-label="席順 ${seatIndex+1}">${String(seatIndex+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(player.name)}${player.id===game.hostId?' ★':''}</span><span class="player-status ${busted?'busted':current||choiceActor?'playing':''}">${choiceActor?'CHOICE':statusText(player.roundStatus)}</span></div>
       <div class="player-score-row"><strong class="player-total">${player.totalScore}<small>PTS</small></strong><span class="round-score">+${liveRoundScore} this round</span></div>
       <div class="score-track"><span style="width:${Math.min(100,player.totalScore/game.targetScore*100)}%"></span></div>
       <p class="player-cards-label">CARDS · ${player.cards.length} ${player.cards.length===1?'CARD':'CARDS'}</p>
@@ -245,6 +246,7 @@ function nextRound() {
 
 function render() {
   if (!game) return;
+  $('gameScreen').classList.toggle('has-active-turn', game.phase === 'turn');
   $('lobbyScreen').classList.add('hidden');
   $('gameScreen').classList.remove('hidden');
   $('restartBtn').classList.remove('hidden');
@@ -271,14 +273,14 @@ function runAction(playerId, action) {
 }
 function buildInputs() {
   $('playerInputs').innerHTML=playerNames.map((name,index)=>`<div class="player-input-row"><span class="player-number">${String(index+1).padStart(2,'0')}</span><input maxlength="24" aria-label="プレイヤー${index+1}の名前" data-player-index="${index}" value="${escapeHtml(name)}"><button class="remove-player" type="button" data-remove="${index}" aria-label="プレイヤーを削除" ${playerNames.length<=2?'disabled':''}>×</button></div>`).join('');
-  $('playerCount').textContent=`${playerNames.length} / 8`;
-  $('addPlayerBtn').disabled=playerNames.length>=8;
-  $('startGameBtn').disabled=playerNames.length<2;
+  $('playerCount').textContent=`${playerNames.length} / ${MAX_PLAYERS}`;
+  $('addPlayerBtn').disabled=playerNames.length>=MAX_PLAYERS;
+  $('startGameBtn').disabled=playerNames.length<MIN_PLAYERS;
 }
 function startGame() {
   const inputs=[...$('playerInputs').querySelectorAll('input')];
   playerNames=inputs.map((input,index)=>input.value.trim()||`Player ${index+1}`);
-  if(playerNames.length<2||playerNames.length>8){showToast('プレイヤーは2～8人で設定してください。');return;}
+  if(playerNames.length<MIN_PLAYERS||playerNames.length>MAX_PLAYERS){showToast(`プレイヤーは${MIN_PLAYERS}～${MAX_PLAYERS}人で設定してください。`);return;}
   const players=playerNames.map((name,index)=>({id:`p${index+1}`,name}));
   try {
     game=createGame({players,hostId:players[0].id,autoStart:false,seed:`vapt9-${Date.now()}-${Math.random()}`});
@@ -321,9 +323,9 @@ function executeHoldAction(button) {
 installHoldToConfirm({ root: document, onConfirm: executeHoldAction, durationMs: 400 });
 $('restartBtn').addEventListener('click', returnToLobby);
 
-$('addPlayerBtn').addEventListener('click',()=>{if(playerNames.length<8){playerNames.push(`Player ${playerNames.length+1}`);buildInputs();}});
+$('addPlayerBtn').addEventListener('click',()=>{if(playerNames.length<MAX_PLAYERS){playerNames.push(`Player ${playerNames.length+1}`);buildInputs();}});
 $('playerInputs').addEventListener('input',(event)=>{const index=Number(event.target.dataset.playerIndex);if(Number.isInteger(index))playerNames[index]=event.target.value;});
-$('playerInputs').addEventListener('click',(event)=>{const button=event.target.closest('[data-remove]');if(!button)return;const index=Number(button.dataset.remove);if(playerNames.length>2){playerNames.splice(index,1);buildInputs();}});
+$('playerInputs').addEventListener('click',(event)=>{const button=event.target.closest('[data-remove]');if(!button)return;const index=Number(button.dataset.remove);if(playerNames.length>MIN_PLAYERS){playerNames.splice(index,1);buildInputs();}});
 const rulesDialog = $('rulesDialog');
 const closeRules = () => { if (rulesDialog.open) rulesDialog.close(); };
 $('rulesBtn').addEventListener('click', () => rulesDialog.showModal());
