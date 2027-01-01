@@ -5,6 +5,7 @@ import {
 import { retainPreviousRoundLogs } from './log-utils.js';
 import { installHoldToConfirm } from './hold-press.js';
 import { orderTargetOptions, targetChoiceLabel } from './target-choice-utils.js';
+import { OnlineClient } from './online-client.js';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = {
@@ -17,6 +18,12 @@ let game = null;
 let logItems = [];
 let playerNames = ['Player 1','Player 2','Player 3','Player 4'];
 let toastTimer = null;
+let onlineClient = null;
+let onlineSession = null;
+let isOnline = false;
+let onlineRoomCode = '';
+let onlinePlayersOnline = [];
+let onlineMode = 'local';
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -101,18 +108,23 @@ function renderLog() {
     container.innerHTML = '<p class="empty-log">ゲームを開始すると、ここにプレイ履歴が表示されます。</p>';
     return;
   }
-  container.innerHTML = logItems.map(item=>`<div class="log-entry ${item.tone}"><span class="log-time">${item.time}</span><span>${item.text}</span></div>`).join('');
+  container.innerHTML = logItems.map(item=>`<div class="log-entry ${escapeHtml(item.tone || '')}"><span class="log-time">${escapeHtml(item.time || '')}</span><span>${escapeHtml(item.text || '')}</span></div>`).join('');
+}
+function getCurrentView() {
+  if (isOnline) return game;
+  const viewId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId || game.players[0].id;
+  return getPlayerView(game, viewId);
 }
 function renderPlayers() {
-  const viewId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId || game.players[0].id;
-  const view = getPlayerView(game, viewId);
+  const viewId = isOnline ? onlineSession?.playerId : (game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId || game.players[0].id);
+  const view = getCurrentView();
   $('playersGrid').innerHTML = view.players.map((player, seatIndex)=>{
-    const activeActorId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId;
+    const activeActorId = game.pendingChoice?.playerId || game.pendingChoice?.waitingForPlayerId || game.flow?.batch?.actorId || game.currentPlayerId;
     const current = game.phase==='turn' && activeActorId===player.id;
     const choiceActor = game.pendingChoice?.playerId===player.id;
     const busted = player.roundStatus==='busted';
     const cards = player.cards.map(card=>cardMarkup(card,true)).join('');
-    const liveRoundScore = calculatePlayerRoundScore(game.players.find(p=>p.id===player.id)).roundPoints;
+    const liveRoundScore = isOnline ? player.roundPoints : calculatePlayerRoundScore(game.players.find(p=>p.id===player.id)).roundPoints;
     const flags = [player.hasVapt9?'<span class="flag vapt">VAPT9 +20</span>':'',busted?'<span class="flag burst">BURST</span>':'',player.roundStatus==='stayed'?'<span class="flag">STAYED</span>':''].join('');
     return `<article class="player-card ${current?'is-current':''} ${busted?'is-busted':''}" data-player-id="${escapeHtml(player.id)}">
       <div class="player-card-top"><span class="player-seat" aria-label="席順 ${seatIndex+1}">${String(seatIndex+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(player.name)}${player.id===game.hostId?' ★':''}</span><span class="player-status ${busted?'busted':current||choiceActor?'playing':''}">${choiceActor?'CHOICE':statusText(player.roundStatus)}</span></div>
@@ -130,11 +142,13 @@ function renderPlayers() {
   $('trashCountBottom').textContent = view.trashCount;
   $('deckRemainingLabel').textContent = `${view.drawCount} CARDS`;
   $('roundDeckLabel').textContent = `ROUND ${String(view.round).padStart(2,'0')}`;
-  const operatingPlayerId = game.pendingChoice?.playerId || game.flow?.batch?.actorId || game.currentPlayerId;
+  const operatingPlayerId = (isOnline ? game.pendingChoice?.playerId || game.pendingChoice?.waitingForPlayerId : game.pendingChoice?.playerId) || game.flow?.batch?.actorId || game.currentPlayerId;
   const operatingPlayer = game.players.find(player => player.id === operatingPlayerId);
   const handElement = $('currentHand');
   if (game.phase === 'turn' && operatingPlayer) {
-    const hand = operatingPlayer.roundCards.map(card => card.declaredAs ?? card.face);
+    const hand = isOnline
+      ? (operatingPlayer.cards || []).map(card => card.declaredAs ?? card.face)
+      : operatingPlayer.roundCards.map(card => card.declaredAs ?? card.face);
     handElement.innerHTML = `<span>現在の手札：</span><strong>${hand.length ? hand.map(escapeHtml).join(',') : 'なし'}</strong>`;
     handElement.classList.remove('hidden');
   } else {
@@ -142,10 +156,11 @@ function renderPlayers() {
     handElement.classList.add('hidden');
   }
   const isChoice = !!view.pendingChoice && view.canResolveChoice;
-  const activeName = isChoice ? playerName(view.pendingChoice.playerId) : playerName(view.currentPlayerId);
+  const waitingChoiceId = view.pendingChoice?.waitingForPlayerId;
+  const activeName = isChoice ? playerName(view.pendingChoice.playerId) : waitingChoiceId ? playerName(waitingChoiceId) : playerName(view.currentPlayerId);
   if (view.phase==='finished') $('turnStatus').textContent = 'ゲーム終了';
   else if (view.phase==='betweenRounds') $('turnStatus').textContent = `第${view.round}ラウンド終了 · 次ラウンド待ち`;
-  else if (isChoice) $('turnStatus').textContent = `${activeName}が効果を選択中`;
+  else if (isChoice || waitingChoiceId) $('turnStatus').textContent = `${activeName}が効果を選択中`;
   else if (view.flow?.batch) $('turnStatus').textContent = `${playerName(view.flow.batch.actorId)}が強制フリップ中 · 残り${view.flow.batch.remaining}枚`;
   else $('turnStatus').textContent = `${activeName}の番です`;
   const peek = view.myPeekCard;
@@ -158,7 +173,8 @@ function renderPlayers() {
   }
 }
 function isCurrentPlayerTurn(id) {
-  return game && game.phase==='turn' && game.currentPlayerId===id && !game.pendingChoice;
+  if (!game || game.phase !== 'turn' || game.pendingChoice) return false;
+  return isOnline ? onlineSession?.playerId === id && game.currentPlayerId === id : game.currentPlayerId === id;
 }
 function setActionDescription(text) {
   const description = $('actionDescription');
@@ -170,13 +186,13 @@ function renderChoices() {
   const actions = $('turnActions');
   const foot = $('actionFootnote');
   const flip = $('flipBtn'), stay = $('stayBtn');
-  const choice = game.pendingChoice;
+  const view = getCurrentView();
+  const choice = view.pendingChoice;
   const actorId = choice?.playerId;
-  const view = getPlayerView(game, actorId || game.currentPlayerId || game.players[0].id);
   const canChoose = !!choice && view.canResolveChoice;
   actions.classList.toggle('hidden',canChoose);
   panel.classList.toggle('hidden',!canChoose);
-  flip.disabled = !(game.phase==='turn' && !game.flow && !choice && game.currentPlayerId);
+  flip.disabled = !(isOnline ? view.isMyTurn : (game.phase==='turn' && !game.flow && !choice && game.currentPlayerId));
   stay.disabled = flip.disabled;
   if (canChoose) {
     let title='', description='', options='';
@@ -213,6 +229,10 @@ function renderChoices() {
       $('actionTitle').textContent='ゲーム終了';
       setActionDescription('優勝者が決まりました。リセットして新しいゲームを開始できます。');
       foot.textContent='お疲れさまでした。';
+    } else if (view.pendingChoice?.waitingForPlayerId) {
+      $('actionTitle').textContent=`${playerName(view.pendingChoice.waitingForPlayerId)}が効果を選択中`;
+      setActionDescription('対象プレイヤーの選択を待っています。');
+      foot.textContent='選択が完了すると、ゲーム処理が自動的に再開します。';
     } else if (game.flow?.batch) {
       $('actionTitle').textContent='強制フリップを処理中';
       setActionDescription(`${playerName(game.flow.batch.actorId)}が残り${game.flow.batch.remaining}枚をめくります。`);
@@ -224,7 +244,7 @@ function renderChoices() {
     } else {
       $('actionTitle').textContent='順番を待っています';
       setActionDescription('次のプレイヤーの操作を待っています。');
-      foot.textContent='プレイヤーが同じ画面を共有して遊ぶローカル版です。';
+      foot.textContent=isOnline?'他のプレイヤーの操作を待っています。':'プレイヤーが同じ画面を共有して遊ぶローカル版です。';
     }
   }
 }
@@ -235,26 +255,42 @@ function renderRoundResults() {
   const finished=game.phase==='finished';
   const winners=game.winnerIds.map(playerName).join(' / ');
   panel.classList.remove('hidden');
+  const canStartNextRound = !isOnline || onlineSession?.playerId === game.hostId;
   panel.innerHTML=`${finished?`<div class="winner-banner">🏆 WINNER · ${escapeHtml(winners)}</div>`:''}
     <h2>第${game.roundResults.round}ラウンド結果</h2>
     <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
-    ${finished?'':`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`}`;
+    ${finished?'':canStartNextRound?`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`:`<p class="setup-note">ホストが次のラウンドを開始するまでお待ちください。</p>`}`;
 }
 function nextRound() {
   if (!game || game.phase !== 'betweenRounds') return;
-  // Keep only the immediately preceding round in the history when advancing.
-  const previousRound = game.round;
-  logItems = retainPreviousRoundLogs(logItems, previousRound);
-  renderLog();
+  if (!isOnline) {
+    // Keep only the immediately preceding round in the local history.
+    const previousRound = game.round;
+    logItems = retainPreviousRoundLogs(logItems, previousRound);
+    renderLog();
+  }
   runAction(game.hostId, { type: 'NEXT_ROUND' });
 }
 
 function render() {
   if (!game) return;
+  if (isOnline && game.phase === 'lobby') {
+    $('lobbyScreen').classList.remove('hidden');
+    $('localLobbyPanel').classList.add('hidden');
+    $('onlineLobbyPanel').classList.remove('hidden');
+    $('modeTabs').classList.add('hidden');
+    $('gameScreen').classList.add('hidden');
+    $('restartBtn').classList.add('hidden');
+    $('onlineGameLeaveBtn').classList.add('hidden');
+    renderOnlineRoomLobby();
+    return;
+  }
   $('gameScreen').classList.toggle('has-active-turn', game.phase === 'turn');
   $('lobbyScreen').classList.add('hidden');
   $('gameScreen').classList.remove('hidden');
-  $('restartBtn').classList.remove('hidden');
+  $('restartBtn').classList.toggle('hidden', isOnline);
+  $('onlineGameLeaveBtn').classList.toggle('hidden', !isOnline || game.phase !== 'finished');
+  $('onlineGameLeaveBtn').textContent = onlineSession?.playerId === game.hostId ? 'ルームを閉じる' : 'ルームを退出';
   renderPlayers();
   renderChoices();
   renderRoundResults();
@@ -266,6 +302,11 @@ function updateLogFromEvents(events) {
   }
 }
 function runAction(playerId, action) {
+  if (isOnline) {
+    if (!onlineClient?.sendAction(action)) return;
+    setOnlineConnectionStatus('操作をサーバーへ送信しました。');
+    return;
+  }
   try {
     const result=dispatch(game,playerId,action);
     game=result.state;
@@ -305,9 +346,214 @@ function returnToLobby() {
   buildInputs();renderLog();
 }
 
+function setLobbyMode(mode) {
+  if (onlineSession) {
+    showToast('先にオンラインルームを退出してください。');
+    return;
+  }
+  onlineMode = mode;
+  $('localModeBtn').classList.toggle('is-active', mode === 'local');
+  $('onlineModeBtn').classList.toggle('is-active', mode === 'online');
+  $('localModeBtn').setAttribute('aria-selected', String(mode === 'local'));
+  $('onlineModeBtn').setAttribute('aria-selected', String(mode === 'online'));
+  $('localLobbyPanel').classList.toggle('hidden', mode !== 'local');
+  $('onlineLobbyPanel').classList.toggle('hidden', mode !== 'online');
+  $('onlineEntryPanel').classList.remove('hidden');
+  $('onlineRoomPanel').classList.add('hidden');
+  $('modeTabs').classList.remove('hidden');
+  const configured = ensureOnlineClient().configured;
+  $('onlineConfigNote').textContent = configured
+    ? 'ルームを作成するか、友人から受け取った参加コードを入力してください。'
+    : 'オンラインサーバーのURLを online-config.js に設定すると利用できます。';
+}
+
+function setOnlineConnectionStatus(text) {
+  const status = $('onlineConnectionStatus');
+  const roomStatus = $('onlineRoomStatus');
+  if (status) status.textContent = text;
+  if (roomStatus) roomStatus.textContent = text;
+}
+
+function ensureOnlineClient() {
+  if (!onlineClient) {
+    onlineClient = new OnlineClient({
+      apiBase: window.VAPT9_ONLINE_CONFIG?.apiBase,
+      onState: handleOnlineState,
+      onStatus: (status) => {
+        const labels = {
+          connecting: 'サーバーに接続しています…',
+          connected: 'オンライン接続中',
+          reconnecting: '接続が切れました。自動再接続しています…',
+          disconnected: '未接続',
+        };
+        setOnlineConnectionStatus(labels[status] || status);
+      },
+      onError: (message) => showToast(message),
+      onRoomClosed: (message) => handleOnlineRoomClosed(message),
+    });
+  }
+  return onlineClient;
+}
+
+function handleOnlineState(message) {
+  isOnline = true;
+  onlineSession = onlineClient?.session || onlineSession;
+  onlineRoomCode = message.roomCode || onlineSession?.roomCode || onlineRoomCode;
+  onlinePlayersOnline = message.onlinePlayerIds || [];
+  game = message.view;
+  const events = Array.isArray(message.events) ? message.events : [];
+  logItems = events.map((event) => {
+    const text = eventToText(event);
+    if (!text) return null;
+    const time = event.timestamp
+      ? new Date(event.timestamp).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+      : '';
+    return {
+      text,
+      time,
+      round: event.round ?? game.round,
+      tone: event.type === 'PLAYER_BURST' ? 'bad' : event.type === 'VAPT9_SUCCESS' || event.type === 'GAME_FINISHED' ? 'good' : '',
+    };
+  }).filter(Boolean).reverse().slice(0, 120);
+  renderLog();
+  render();
+}
+
+function renderOnlineRoomLobby() {
+  $('onlineEntryPanel').classList.add('hidden');
+  $('onlineRoomPanel').classList.remove('hidden');
+  $('onlineRoomCodeDisplay').textContent = onlineRoomCode || '------';
+  $('onlineRoomCount').textContent = `${game.players.length} / ${MAX_PLAYERS}`;
+  const isHost = onlineSession?.playerId === game.hostId;
+  $('leaveOnlineRoomBtn').textContent = isHost ? 'ルームを閉じる' : 'ルームを退出';
+  $('onlineRoomPlayers').innerHTML = game.players.map((player, index) => {
+    const connected = onlinePlayersOnline.includes(player.id);
+    const you = player.id === onlineSession?.playerId;
+    return `<div class="online-room-player"><span class="player-number">${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(player.name)}</strong>${player.id === game.hostId ? '<span class="room-host-tag">HOST</span>' : ''}${you ? '<span class="room-you-tag">YOU</span>' : ''}<span class="room-presence ${connected ? 'is-online' : ''}">${connected ? '接続中' : '未接続'}</span></div>`;
+  }).join('');
+  $('onlineStartBtn').classList.toggle('hidden', !isHost);
+  $('onlineStartBtn').disabled = !isHost || game.players.length < MIN_PLAYERS;
+  $('onlineRoomNote').textContent = isHost
+    ? (game.players.length < MIN_PLAYERS ? 'あと1人以上参加するとゲームを開始できます。' : '参加者が揃ったらゲームを開始してください。')
+    : 'ホストがゲームを開始するまでお待ちください。';
+}
+
+async function createOnlineRoom() {
+  const client = ensureOnlineClient();
+  if (!client.configured) {
+    showToast('オンラインサーバーのURLが未設定です。online-config.js を設定してください。');
+    return;
+  }
+  const name = $('onlineCreateName').value.trim() || 'Player 1';
+  $('createRoomBtn').disabled = true;
+  setOnlineConnectionStatus('ルームを作成しています…');
+  try {
+    const result = await client.createRoom(name);
+    onlineSession = client.session;
+    onlineRoomCode = result.roomCode;
+    isOnline = true;
+    onlineMode = 'online';
+    $('modeTabs').classList.add('hidden');
+    $('localLobbyPanel').classList.add('hidden');
+    $('onlineLobbyPanel').classList.remove('hidden');
+    $('onlineEntryPanel').classList.add('hidden');
+    $('onlineRoomPanel').classList.remove('hidden');
+    setOnlineConnectionStatus('ルームを作成しました。接続しています…');
+  } catch (error) {
+    showToast(error.message || 'ルームを作成できませんでした。');
+    setOnlineConnectionStatus('ルーム作成に失敗しました。');
+  } finally {
+    $('createRoomBtn').disabled = false;
+  }
+}
+
+async function joinOnlineRoom() {
+  const client = ensureOnlineClient();
+  if (!client.configured) {
+    showToast('オンラインサーバーのURLが未設定です。online-config.js を設定してください。');
+    return;
+  }
+  const code = $('onlineRoomCode').value.trim().toUpperCase();
+  const name = $('onlineJoinName').value.trim() || 'Player';
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+    showToast('参加コードは6文字で入力してください。');
+    return;
+  }
+  $('joinRoomBtn').disabled = true;
+  setOnlineConnectionStatus('ルームに参加しています…');
+  try {
+    const result = await client.joinRoom(code, name);
+    onlineSession = client.session;
+    onlineRoomCode = result.roomCode;
+    isOnline = true;
+    onlineMode = 'online';
+    $('modeTabs').classList.add('hidden');
+    $('localLobbyPanel').classList.add('hidden');
+    $('onlineLobbyPanel').classList.remove('hidden');
+    $('onlineEntryPanel').classList.add('hidden');
+    $('onlineRoomPanel').classList.remove('hidden');
+    setOnlineConnectionStatus('参加しました。接続しています…');
+  } catch (error) {
+    showToast(error.message || 'ルームに参加できませんでした。');
+    setOnlineConnectionStatus('ルーム参加に失敗しました。');
+  } finally {
+    $('joinRoomBtn').disabled = false;
+  }
+}
+
+function handleOnlineRoomClosed(message = 'オンラインルームが終了しました。') {
+  onlineSession = null;
+  onlineRoomCode = '';
+  onlinePlayersOnline = [];
+  isOnline = false;
+  game = null;
+  logItems = [];
+  $('lobbyScreen').classList.remove('hidden');
+  $('gameScreen').classList.add('hidden');
+  $('restartBtn').classList.add('hidden');
+  $('onlineGameLeaveBtn').classList.add('hidden');
+  setLobbyMode('online');
+  showToast(message);
+}
+
+async function leaveOnlineRoom() {
+  if (!onlineClient || !onlineSession) return;
+  if (!confirm('このルームから退出しますか？')) return;
+  const leaveButtons = [$('leaveOnlineRoomBtn'), $('onlineGameLeaveBtn')];
+  leaveButtons.forEach((button) => { if (button) button.disabled = true; });
+  try {
+    await onlineClient.leaveRoom();
+    game = null;
+    isOnline = false;
+    onlineSession = null;
+    onlineRoomCode = '';
+    onlinePlayersOnline = [];
+    logItems = [];
+    setLobbyMode('online');
+    $('lobbyScreen').classList.remove('hidden');
+    $('gameScreen').classList.add('hidden');
+    $('restartBtn').classList.add('hidden');
+    $('onlineGameLeaveBtn').classList.add('hidden');
+    renderLog();
+  } catch (error) {
+    showToast(error.message || 'ルームから退出できませんでした。');
+  } finally {
+    leaveButtons.forEach((button) => { if (button) button.disabled = false; });
+  }
+}
+
+function copyOnlineRoomCode() {
+  if (!onlineRoomCode) return;
+  if (!navigator.clipboard?.writeText) { showToast(`参加コード：${onlineRoomCode}`); return; }
+  navigator.clipboard.writeText(onlineRoomCode)
+    .then(() => showToast('参加コードをコピーしました。'))
+    .catch(() => showToast(`参加コード：${onlineRoomCode}`));
+}
+
 function executeHoldAction(button) {
   const action = button.dataset.holdAction;
   if (action === 'start-game') return startGame();
+  if (action === 'online-start' && isOnline && onlineSession) return runAction(onlineSession.playerId, { type: 'START_GAME' });
   if (action === 'flip') {
     if (game?.currentPlayerId) runAction(game.currentPlayerId, { type: 'FLIP' });
     return;
@@ -340,4 +586,26 @@ rulesDialog.addEventListener('click', (event) => {
   if (event.target === rulesDialog) closeRules();
 });
 $('clearLogBtn').addEventListener('click',()=>{logItems=[];renderLog();});
+$('localModeBtn').addEventListener('click', () => setLobbyMode('local'));
+$('onlineModeBtn').addEventListener('click', () => setLobbyMode('online'));
+$('createRoomBtn').addEventListener('click', createOnlineRoom);
+$('joinRoomBtn').addEventListener('click', joinOnlineRoom);
+$('onlineRoomCode').addEventListener('input', (event) => { event.target.value = event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6); });
+$('copyRoomCodeBtn').addEventListener('click', copyOnlineRoomCode);
+$('leaveOnlineRoomBtn').addEventListener('click', leaveOnlineRoom);
+$('onlineGameLeaveBtn').addEventListener('click', leaveOnlineRoom);
 buildInputs();renderLog();
+setLobbyMode('local');
+const savedOnlineSession = OnlineClient.readSavedSession();
+if (savedOnlineSession) {
+  onlineSession = savedOnlineSession;
+  onlineRoomCode = savedOnlineSession.roomCode;
+  isOnline = true;
+  onlineMode = 'online';
+  $('modeTabs').classList.add('hidden');
+  $('localLobbyPanel').classList.add('hidden');
+  $('onlineLobbyPanel').classList.remove('hidden');
+  $('onlineEntryPanel').classList.add('hidden');
+  $('onlineRoomPanel').classList.remove('hidden');
+  ensureOnlineClient().restoreSession().catch((error) => showToast(error.message || '前回のルームに再接続できませんでした。'));
+}

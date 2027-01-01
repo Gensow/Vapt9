@@ -1,10 +1,10 @@
 {
   "name": "vapt9-browser-prototype",
-  "version": "0.3.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test vapt9-engine.test.js",
+    "test": "node --test vapt9-engine.test.js log-utils.test.js ui.test.js hold-press.test.js target-choice-utils.test.js online-client.test.js",
     "serve": "python -m http.server 8000"
   }
 }

@@ -12,14 +12,17 @@ import {
   dispatch,
   getLegalActions,
   getPlayerView,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
 } from "./vapt9-engine.js";
+import { orderTargetOptions, targetChoiceLabel } from "./target-choice-utils.js";
 
 function makeGame(playerCount = 2, seed = "test") {
   const players = Array.from({ length: playerCount }, (_, i) => ({
     id: `p${i + 1}`,
     name: `Player ${i + 1}`,
   }));
-  return createGame({ players, seed, firstPlayerId: "p1" });
+  return createGame({ players, seed, firstPlayerId: "p1", randomizeSeatsOnStart: false });
 }
 
 function pullFace(state, face) {
@@ -112,6 +115,23 @@ test("a physical 3 card declared as E scores 14", () => {
   assert.equal(shown.points, 14);
   assert.equal(shown.printedPoints, 3);
   assert.equal(calculatePlayerRoundScore(result.state.players[0]).basePoints, 14);
+});
+
+test("Vapt9 success event includes the completed hand in numeric score order", () => {
+  const game = makeGame(2, "vapt9-completion-hand");
+  for (const face of ["3", "4", "5", "6", "7", "D", "E", "F"]) {
+    giveCard(game, "p1", face, face);
+  }
+  arrangeTop(game, ["G"]);
+
+  let result = act(game, "p1", { type: "FLIP" });
+  assert.equal(result.state.pendingChoice?.kind, "alias");
+  result = act(result.state, "p1", { type: "CHOOSE_ALIAS", value: "G" });
+  const success = result.events.find((event) => event.type === "VAPT9_SUCCESS");
+  assert.ok(success);
+  assert.deepEqual(success.hand, ["3", "4", "5", "6", "7", "D", "E", "F", "G"]);
+  assert.equal(success.bonus, 20);
+  assert.equal(result.state.phase, "betweenRounds");
 });
 
 test("card 7 completes three forced flips even when D shields the first duplicate", () => {
@@ -233,6 +253,77 @@ test("card effects revealed by a 7 batch wait until the batch has finished", () 
   assert.equal(state.drawPile[0].face, "2");
 });
 
+test("a player's 4, 7 and F effects are selected and applied one at a time in acquisition order", () => {
+  const game = makeGame(4, "sequential-4-7-f-effects");
+  // P1 reveals 7 and targets P2. P2's forced batch reveals 4, 7, F.
+  // P2's 4 targets P4; its 7 targets P3; its F targets P1.
+  arrangeTop(game, ["7", "4", "7", "F", "2", "5", "8", "2"]);
+
+  let result = act(game, "p1", { type: "FLIP" });
+  assert.equal(result.state.pendingChoice.face, "7");
+  result = act(result.state, "p1", { type: "CHOOSE_TARGET", targetId: "p2" });
+  let state = result.state;
+
+  assert.equal(state.pendingChoice.kind, "target");
+  assert.equal(state.pendingChoice.playerId, "p2");
+  assert.equal(state.pendingChoice.face, "4");
+
+  result = act(state, "p2", { type: "CHOOSE_TARGET", targetId: "p4" });
+  state = result.state;
+  assert.equal(state.players.find((player) => player.id === "p4").roundStatus, "stayed", "4 is applied before asking for the 7 target");
+  assert.equal(state.pendingChoice.face, "7");
+  assert.equal(state.pendingChoice.playerId, "p2");
+
+  result = act(state, "p2", { type: "CHOOSE_TARGET", targetId: "p3" });
+  state = result.state;
+  const p3BatchFlips = result.events.filter((event) => event.type === "CARD_FLIPPED" && event.batchKind === "card-7");
+  assert.equal(p3BatchFlips.length, 3, "the 7 forced batch is executed immediately after choosing its target");
+  assert.equal(state.pendingChoice.face, "F", "F is not offered until the 7 effect has been applied");
+  assert.equal(state.pendingChoice.playerId, "p2");
+
+  result = act(state, "p2", { type: "CHOOSE_TARGET", targetId: "p1" });
+  state = result.state;
+  const p1BatchFlips = result.events.filter((event) => event.type === "CARD_FLIPPED" && event.batchKind === "card-F");
+  assert.equal(p1BatchFlips.length, 1, "the F forced flip is also applied immediately");
+  assert.equal(state.pendingChoice, null);
+  assert.equal(state.phase, "turn");
+  assertInvariants(state);
+});
+
+test("effects gained by different forced-flip targets resolve by ascending seat, not target-selection order", () => {
+  const game = makeGame(4, "forced-target-effects-seat-priority");
+  // Seat order is P1, P2, P3, P4. P1 sends a 7 to P3. P3 then
+  // chooses P4 for its 7 first, and P2 for its F second. Both targets
+  // acquire a 4, so P2's card effect must be processed before P4's.
+  arrangeTop(game, ["7", "7", "F", "2", "4", "5", "8", "4"]);
+
+  let result = act(game, "p1", { type: "FLIP" });
+  result = act(result.state, "p1", { type: "CHOOSE_TARGET", targetId: "p3" });
+  let state = result.state;
+  assert.equal(state.pendingChoice.playerId, "p3");
+  assert.equal(state.pendingChoice.face, "7");
+
+  result = act(state, "p3", { type: "CHOOSE_TARGET", targetId: "p4" });
+  state = result.state;
+  assert.equal(result.events.filter((event) => event.type === "CARD_FLIPPED" && event.batchKind === "card-7").length, 3);
+  assert.equal(state.pendingChoice.playerId, "p3");
+  assert.equal(state.pendingChoice.face, "F");
+
+  result = act(state, "p3", { type: "CHOOSE_TARGET", targetId: "p2" });
+  state = result.state;
+  assert.equal(result.events.filter((event) => event.type === "CARD_FLIPPED" && event.batchKind === "card-F").length, 1);
+  assert.equal(state.pendingChoice.kind, "target");
+  assert.equal(state.pendingChoice.playerId, "p2", "seat 2 is resolved before seat 4 although it was selected second");
+  assert.equal(state.pendingChoice.face, "4");
+
+  result = act(state, "p2", { type: "CHOOSE_TARGET", targetId: "p1" });
+  state = result.state;
+  assert.equal(state.pendingChoice.kind, "target");
+  assert.equal(state.pendingChoice.playerId, "p4", "seat 4's 4 effect is next");
+  assert.equal(state.pendingChoice.face, "4");
+  assertInvariants(state);
+});
+
 test("card 1 transfers the existing declared identity and score without retriggering effects", () => {
   const game = makeGame(2, "one-exchange");
   giveCard(game, "p1", "2", "2");
@@ -345,4 +436,111 @@ test("round end awards Vapt9 bonus and the next round starts with the last flipp
   assert.equal(state.round, 2);
   assert.equal(state.currentPlayerId, "p2");
   assertInvariants(state);
+});
+
+
+test("game start supports 12 players and rejects more than 12", () => {
+  const players = Array.from({ length: MAX_PLAYERS }, (_, index) => ({
+    id: `p${index + 1}`,
+    name: `Player ${index + 1}`,
+  }));
+  const lobby = createGame({ players, hostId: "p1", autoStart: false, seed: "twelve-players" });
+  assert.equal(lobby.players.length, 12);
+  const started = act(lobby, "p1", { type: "START_GAME" }).state;
+  assert.equal(started.players.length, MAX_PLAYERS);
+  assert.equal(started.phase, "turn");
+  assertInvariants(started);
+  assert.throws(() => createGame({
+    players: [...players, { id: "p13", name: "Player 13" }],
+    hostId: "p1",
+    autoStart: false,
+  }), (error) => error.code === "TOO_MANY_PLAYERS");
+});
+
+test("seat order is shuffled at game start and remains stable in later rounds", () => {
+  const players = Array.from({ length: 8 }, (_, index) => ({
+    id: `p${index + 1}`,
+    name: `Player ${index + 1}`,
+  }));
+  const lobby = createGame({ players, hostId: "p1", autoStart: false, seed: "seat-shuffle-check" });
+  const originalOrder = lobby.players.map((player) => player.id);
+  const started = act(lobby, "p1", { type: "START_GAME" }).state;
+  const shuffledOrder = started.players.map((player) => player.id);
+  assert.notDeepEqual(shuffledOrder, originalOrder);
+  assert.deepEqual([...shuffledOrder].sort(), [...originalOrder].sort());
+  assert.equal(started.hostId, "p1", "host identity must not change when seats are shuffled");
+  assert.equal(started.seatsRandomized, true);
+
+  const betweenRounds = structuredClone(started);
+  betweenRounds.phase = "betweenRounds";
+  betweenRounds.status = "playing";
+  betweenRounds.lastFlipperId = started.players[3].id;
+  const next = act(betweenRounds, "p1", { type: "NEXT_ROUND" }).state;
+  assert.deepEqual(next.players.map((player) => player.id), shuffledOrder);
+  assert.equal(next.currentPlayerId, started.players[3].id);
+});
+
+test("minimum supported player count remains two and recommended range begins at three", () => {
+  assert.equal(MIN_PLAYERS, 2);
+  assert.equal(MAX_PLAYERS, 12);
+});
+
+
+test("lobby cannot add a thirteenth player", () => {
+  const players = Array.from({ length: MAX_PLAYERS }, (_, index) => ({
+    id: `p${index + 1}`,
+    name: `Player ${index + 1}`,
+  }));
+  const lobby = createGame({ players, hostId: "p1", autoStart: false, seed: "lobby-cap" });
+  assert.throws(
+    () => addLobbyPlayer(lobby, { id: "p13", name: "Player 13" }),
+    (error) => error.code === "ROOM_FULL",
+  );
+});
+
+
+test("card 4 target selection follows the chosen player's immutable ID after seat randomization", () => {
+  // The current seat order is intentionally different from registration order:
+  // seat 1=Player 1, seat 2=Player 4, seat 3=Player 2, seat 4=Player 3.
+  const players = [
+    { id: "p1", name: "Player 1" },
+    { id: "p4", name: "Player 4" },
+    { id: "p2", name: "Player 2" },
+    { id: "p3", name: "Player 3" },
+  ];
+  const game = createGame({
+    players,
+    hostId: "p1",
+    seed: "target-player-id-regression",
+    firstPlayerId: "p2",
+    autoStart: true,
+    randomizeSeatsOnStart: false,
+  });
+  const p4 = game.players.find((player) => player.id === "p4");
+  p4.roundStatus = "stayed";
+  arrangeTop(game, ["4"]);
+
+  let result = act(game, "p2", { type: "FLIP" });
+  assert.equal(result.state.pendingChoice.kind, "target");
+  assert.equal(result.state.pendingChoice.playerId, "p2");
+  assert.deepEqual(
+    result.state.pendingChoice.options.map((option) => option.id).sort(),
+    ["p1", "p3"],
+  );
+  const visibleOptions = orderTargetOptions(
+    result.state.pendingChoice.options,
+    result.state.players,
+    "p2",
+  );
+  assert.deepEqual(
+    visibleOptions.map((option) => targetChoiceLabel(option, "p2", visibleOptions)),
+    ["Player 1 を指定", "Player 3 を指定"],
+  );
+
+  // Selecting the visible name Player 3 must submit p3, not its seat index.
+  result = act(result.state, "p2", { type: "CHOOSE_TARGET", targetId: "p3" });
+  assert.equal(result.state.players.find((player) => player.id === "p3").roundStatus, "stayed");
+  assert.equal(result.state.players.find((player) => player.id === "p1").roundStatus, "playing");
+  assert.equal(result.state.players.find((player) => player.id === "p4").roundStatus, "stayed");
+  assertInvariants(result.state);
 });
