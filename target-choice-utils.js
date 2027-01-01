@@ -1,22 +1,17 @@
 /**
- * Sort target-selection options by current seat order, placing the acting
- * player last. Seats are based on the randomized in-game player array.
+ * Sort target-selection options by the current in-game seat order.
+ * The acting player stays in their natural seat position.
  */
 export function orderTargetOptions(options, players, actorId) {
   const seatById = new Map(players.map((player, index) => [player.id, index + 1]));
   return [...options]
     .map((option) => ({ ...option, seatNumber: seatById.get(option.id) ?? Number.MAX_SAFE_INTEGER }))
-    .sort((a, b) => {
-      const aIsSelf = a.id === actorId;
-      const bIsSelf = b.id === actorId;
-      if (aIsSelf !== bIsSelf) return aIsSelf ? 1 : -1;
-      return a.seatNumber - b.seatNumber;
-    });
+    .sort((a, b) => a.seatNumber - b.seatNumber);
 }
 
 export function targetChoiceLabel(option, actorId, allOptions = []) {
-  // Always identify targets by their actual display name. The immutable
-  // player ID remains the value submitted to the engine (data-target).
+  // Show the player's actual display name. The immutable ID remains the
+  // submitted target value, so names and seat order cannot change targeting.
   const displayName = typeof option.name === 'string' && option.name.trim()
     ? option.name.trim()
     : `Player ${option.seatNumber}`;

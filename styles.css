@@ -307,14 +307,15 @@
 .choice-option.target-choice-option{justify-content:center;min-height:44px;text-align:center}
 .target-option-label{display:block;line-height:1.35}
 .choice-option.target-choice-option.is-self-target{
-  color:var(--accent);
-  border-color:rgba(232,240,90,.55);
-  background:rgba(232,240,90,.075);
+  color:#02e8d0;
+  border-color:rgba(2,232,208,.58);
+  background:rgba(2,232,208,.075);
 }
-.choice-option.target-choice-option.is-self-target .target-option-label{color:var(--accent)}
+.choice-option.target-choice-option.is-self-target .target-option-label{color:#02e8d0}
 .choice-option.target-choice-option.is-self-target:hover,
 .choice-option.target-choice-option.is-self-target:focus-visible{
-  color:var(--accent);
-  border-color:var(--accent);
-  background:rgba(232,240,90,.13);
+  color:#02e8d0;
+  border-color:#02e8d0;
+  background:rgba(2,232,208,.15);
 }
+.choice-option.target-choice-option.is-self-target .option-detail{color:rgba(2,232,208,.78)}

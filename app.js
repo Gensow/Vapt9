@@ -196,7 +196,7 @@ function renderChoices() {
     } else if (choice.kind==='exchange') {
       title='カード1：交換先を選択';
       description='相手のカードを1枚選んで、自分のカード1と交換します。獲得時効果は再発動しません。';
-      options=choice.options.map(option=>`<button class="choice-option exchange-option hold-action" data-hold-action="choice" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p · 表記は変更されません</small></button>`).join('');
+      options=choice.options.map(option=>`<button class="choice-option exchange-option hold-action" data-hold-action="choice" data-action="exchange" data-target="${option.targetId}" data-card="${option.cardId}">${escapeHtml(playerName(option.targetId))}：${escapeHtml(option.declaredAs)}<small class="option-detail">${option.points}p</small></button>`).join('');
     }
     $('actionTitle').textContent=title;
     setActionDescription(description);
