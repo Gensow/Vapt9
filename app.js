@@ -595,7 +595,7 @@ $('copyRoomCodeBtn').addEventListener('click', copyOnlineRoomCode);
 $('leaveOnlineRoomBtn').addEventListener('click', leaveOnlineRoom);
 $('onlineGameLeaveBtn').addEventListener('click', leaveOnlineRoom);
 buildInputs();renderLog();
-setLobbyMode('local');
+setLobbyMode('online');
 const savedOnlineSession = OnlineClient.readSavedSession();
 if (savedOnlineSession) {
   onlineSession = savedOnlineSession;
