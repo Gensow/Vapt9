@@ -24,6 +24,8 @@ let isOnline = false;
 let onlineRoomCode = '';
 let onlineRoomIsPublic = true;
 let onlinePlayersOnline = [];
+let onlineRematchRequestCount = 0;
+let onlineHasRequestedRematch = false;
 let onlineMode = 'local';
 
 function escapeHtml(value) {
@@ -97,6 +99,7 @@ function eventToText(event) {
     case 'VAPT9_SUCCESS': return `${actor}がヴァプチ9達成！ ${(event.hand || []).join(',')}`;
     case 'ROUND_ENDED': return `第${event.round}ラウンド終了。得点を集計しました。`;
     case 'GAME_FINISHED': return `ゲーム終了！ 優勝：${event.winnerIds.map(playerName).join(' / ')}`;
+    case 'GAME_RESTARTED': return '同じメンバーで再戦。席順をシャッフルしました。';
     case 'TRASH_RECYCLED': return `トラッシュの${event.cardCount}枚をシャッフルして山札へ戻しました。`;
     case 'CARD_1_NO_EXCHANGE_AVAILABLE': return `${actor}は交換対象がいないため、カード1を保持。`;
     case 'CARD_EFFECT_NO_TARGET': return `${actor}のカード${event.face}：対象プレイヤーがいません。`;
@@ -228,7 +231,7 @@ function renderChoices() {
       foot.textContent='カードはトラッシュに送られ、次のラウンドに進みます。';
     } else if (game.phase==='finished') {
       $('actionTitle').textContent='ゲーム終了';
-      setActionDescription('優勝者が決まりました。リセットして新しいゲームを開始できます。');
+      setActionDescription('優勝者が決まりました。同じメンバーで再戦できます。');
       foot.textContent='お疲れさまでした。';
     } else if (view.pendingChoice?.waitingForPlayerId) {
       $('actionTitle').textContent=`${playerName(view.pendingChoice.waitingForPlayerId)}が効果を選択中`;
@@ -256,11 +259,12 @@ function renderRoundResults() {
   const finished=game.phase==='finished';
   const winners=game.winnerIds.map(playerName).join(' / ');
   panel.classList.remove('hidden');
-  const canStartNextRound = !isOnline || onlineSession?.playerId === game.hostId;
+  const isHost = !isOnline || onlineSession?.playerId === game.hostId;
+  const rematchCountMarkup = isOnline ? `<span class="rematch-request-count" aria-live="polite">再戦希望 ${onlineRematchRequestCount}人</span>` : '';
   panel.innerHTML=`${finished?`<div class="winner-banner">🏆 WINNER · ${escapeHtml(winners)}</div>`:''}
     <h2>第${game.roundResults.round}ラウンド結果</h2>
     <table class="result-table"><thead><tr><th>PLAYER</th><th>今回の得点</th><th>累計</th><th>状態</th></tr></thead><tbody>${results.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td>${r.roundPoints}</td><td>${r.totalScore}</td><td>${r.busted?'BURST':r.roundStatus==='stayed'?'STAY':'PLAY'}</td></tr>`).join('')}</tbody></table>
-    ${finished?'':canStartNextRound?`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`:`<p class="setup-note">ホストが次のラウンドを開始するまでお待ちください。</p>`}`;
+    ${finished?(isHost?`<div class="next-round-row rematch-actions"><button id="rematchBtn" class="next-round-button hold-action" data-hold-action="rematch" data-hold-duration-ms="400" type="button">同じメンバーで再戦 →</button>${rematchCountMarkup}</div><p class="setup-note rematch-note">メンバーとルームはそのまま、席順を再シャッフルして席順1から新しいゲームを始めます。</p>`:`<div class="next-round-row rematch-actions"><button id="rematchRequestBtn" class="outline-button rematch-request-button ${onlineHasRequestedRematch?'is-requested':''}" type="button" aria-pressed="${onlineHasRequestedRematch?'true':'false'}">${onlineHasRequestedRematch?'再戦希望を取り消す':'再戦希望'}</button><span class="rematch-request-count" aria-live="polite">再戦希望 ${onlineRematchRequestCount}人</span></div><p class="setup-note rematch-note">再戦を希望するとホストに人数が通知されます。再戦を始めるかはホストが決定します。</p>`):isHost?`<div class="next-round-row"><button id="nextRoundBtn" class="next-round-button hold-action" data-hold-action="next-round" data-hold-duration-ms="250" type="button">次のラウンドへ →</button></div>`:`<p class="setup-note">ホストが次のラウンドを開始するまでお待ちください。</p>`}`;
 }
 function nextRound() {
   if (!game || game.phase !== 'betweenRounds') return;
@@ -271,6 +275,22 @@ function nextRound() {
     renderLog();
   }
   runAction(game.hostId, { type: 'NEXT_ROUND' });
+}
+function rematchGame() {
+  if (!game || game.phase !== 'finished') return;
+  if (isOnline && onlineSession?.playerId !== game.hostId) {
+    showToast('再戦を開始できるのはホストだけです。');
+    return;
+  }
+  runAction(game.hostId, { type: 'RESTART_GAME' });
+}
+
+function requestRematch() {
+  if (!game || game.phase !== 'finished' || !isOnline) return;
+  if (onlineSession?.playerId === game.hostId) return;
+  if (onlineClient?.sendRematchRequest()) {
+    setOnlineConnectionStatus(onlineHasRequestedRematch ? '再戦希望を取り消しています…' : '再戦希望を送信しています…');
+  }
 }
 
 function render() {
@@ -309,6 +329,10 @@ function runAction(playerId, action) {
     return;
   }
   try {
+    if (action.type === 'RESTART_GAME') {
+      logItems=[];
+      renderLog();
+    }
     const result=dispatch(game,playerId,action);
     game=result.state;
     updateLogFromEvents(result.events);
@@ -402,6 +426,8 @@ function handleOnlineState(message) {
   onlineRoomCode = message.roomCode || onlineSession?.roomCode || onlineRoomCode;
   onlineRoomIsPublic = message.isPublic !== false;
   onlinePlayersOnline = message.onlinePlayerIds || [];
+  onlineRematchRequestCount = Number.isInteger(message.rematchRequestCount) ? message.rematchRequestCount : 0;
+  onlineHasRequestedRematch = message.hasRequestedRematch === true;
   game = message.view;
   const events = Array.isArray(message.events) ? message.events : [];
   logItems = events.map((event) => {
@@ -547,6 +573,8 @@ function handleOnlineRoomClosed(message = 'オンラインルームが終了し�
   onlineRoomCode = '';
   onlineRoomIsPublic = true;
   onlinePlayersOnline = [];
+  onlineRematchRequestCount = 0;
+  onlineHasRequestedRematch = false;
   isOnline = false;
   game = null;
   logItems = [];
@@ -570,6 +598,8 @@ async function leaveOnlineRoom() {
     onlineSession = null;
     onlineRoomCode = '';
     onlinePlayersOnline = [];
+    onlineRematchRequestCount = 0;
+    onlineHasRequestedRematch = false;
     logItems = [];
     setLobbyMode('online');
     $('lobbyScreen').classList.remove('hidden');
@@ -605,6 +635,7 @@ function executeHoldAction(button) {
     return;
   }
   if (action === 'next-round') return nextRound();
+  if (action === 'rematch') return rematchGame();
   if (action === 'choice' && game?.pendingChoice) {
     const actor = game.pendingChoice.playerId;
     if (button.dataset.action === 'alias') runAction(actor, { type: 'CHOOSE_ALIAS', value: button.dataset.value });
@@ -614,6 +645,9 @@ function executeHoldAction(button) {
 }
 
 installHoldToConfirm({ root: document, onConfirm: executeHoldAction, durationMs: 400 });
+$('roundResultPanel').addEventListener('click', (event) => {
+  if (event.target.closest('#rematchRequestBtn')) requestRematch();
+});
 $('restartBtn').addEventListener('click', returnToLobby);
 
 $('addPlayerBtn').addEventListener('click',()=>{if(playerNames.length<MAX_PLAYERS){playerNames.push(`Player ${playerNames.length+1}`);buildInputs();}});

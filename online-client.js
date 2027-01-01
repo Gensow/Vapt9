@@ -28,6 +28,7 @@ export class OnlineClient {
     this.retryDelay = 600;
     this.closedByUser = false;
     this.actionPending = false;
+    this.rematchRequestPending = false;
     this.lastRevision = 0;
   }
 
@@ -144,8 +145,11 @@ export class OnlineClient {
         this.lastRevision = message.revision || this.lastRevision;
         this.onStatus("connected");
         this.onState(message);
+      } else if (message.type === "REMATCH_REQUEST_ACK") {
+        this.rematchRequestPending = false;
       } else if (message.type === "ERROR") {
         this.actionPending = false;
+        this.rematchRequestPending = false;
         if (["ROOM_CLOSED", "ROOM_EXPIRED", "SESSION_REVOKED"].includes(message.code)) {
           const notice = message.message || "オンラインルームは終了しました。";
           this.disconnect({ forget: true });
@@ -161,6 +165,7 @@ export class OnlineClient {
     socket.addEventListener("close", () => {
       if (this.socket === socket) this.socket = null;
       this.actionPending = false;
+      this.rematchRequestPending = false;
       if (this.closedByUser) {
         this.onStatus("disconnected");
         return;
@@ -192,6 +197,18 @@ export class OnlineClient {
     if (this.actionPending) return false;
     this.actionPending = true;
     this.socket.send(JSON.stringify({ type: "ACTION", action }));
+    return true;
+  }
+
+  sendRematchRequest() {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      this.onError("サーバーとの接続が復旧するまでお待ちください。");
+      return false;
+    }
+    // Prevent rapid double-clicks from toggling a wish on and immediately off.
+    if (this.rematchRequestPending) return false;
+    this.rematchRequestPending = true;
+    this.socket.send(JSON.stringify({ type: "REMATCH_REQUEST" }));
     return true;
   }
 

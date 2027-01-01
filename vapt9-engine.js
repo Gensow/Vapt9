@@ -10,7 +10,7 @@
  * - `colorGroup` is presentation metadata and never affects game rules.
  */
 
-export const ENGINE_VERSION = "0.7.0";
+export const ENGINE_VERSION = "0.8.0";
 export const TARGET_SCORE = 251;
 export const MIN_PLAYERS = 2;
 export const RECOMMENDED_MIN_PLAYERS = 3;
@@ -843,7 +843,6 @@ export function createGame({
   players,
   hostId = players?.[0]?.id,
   seed = Date.now(),
-  firstPlayerId = null,
   autoStart = true,
   targetScore = TARGET_SCORE,
   randomizeSeatsOnStart = true,
@@ -901,8 +900,8 @@ export function createGame({
     if (players.length < MIN_PLAYERS) fail("NOT_ENOUGH_PLAYERS", `At least ${MIN_PLAYERS} players are required to start.`);
     const ctx = { state, events: [] };
     randomizeSeats(state, ctx);
-    const starter = firstPlayerId ?? state.players[Math.floor(random01(state) * state.players.length)].id;
-    beginRound(state, ctx, starter);
+    // After the seat shuffle, the player in seat 1 always starts.
+    beginRound(state, ctx, state.players[0].id);
   }
   return state;
 }
@@ -948,8 +947,47 @@ export function dispatch(stateInput, playerId, action) {
       if (state.phase !== "lobby") fail("NOT_IN_LOBBY", "The game is not waiting in a lobby.");
       if (state.players.length < MIN_PLAYERS) fail("NOT_ENOUGH_PLAYERS", `At least ${MIN_PLAYERS} players are required to start.`);
       randomizeSeats(state, ctx);
-      const starter = action.firstPlayerId ?? state.players[Math.floor(random01(state) * state.players.length)].id;
-      beginRound(state, ctx, starter);
+      // Seat order is randomized first; seat 1 is always the first starter.
+      beginRound(state, ctx, state.players[0].id);
+      break;
+    }
+    case "RESTART_GAME": {
+      assertHost(state, playerId);
+      if (state.phase !== "finished" || state.status !== "finished") {
+        fail("GAME_NOT_FINISHED", "A rematch can only start after the game has finished.");
+      }
+      // Keep the room roster and stable player IDs, but reset all match state.
+      state.players = state.players.map((player) => ({
+        id: player.id,
+        name: player.name,
+        totalScore: 0,
+        roundPoints: 0,
+        roundCards: [],
+        roundStatus: "waiting",
+        hasVapt9: false,
+        peekNext: false,
+        peekedCardId: null,
+      }));
+      state.status = "playing";
+      state.phase = "lobby";
+      state.drawPile = [];
+      state.trash = [];
+      state.round = 0;
+      state.starterId = null;
+      state.currentPlayerId = null;
+      state.lastFlipperId = null;
+      state.flow = null;
+      state.pendingChoice = null;
+      state.roundEndRequested = null;
+      state.roundResults = null;
+      state.winnerIds = [];
+      state.randomizeSeatsOnStart = true;
+      state.seatsRandomized = false;
+      emit(ctx, "GAME_RESTARTED");
+      randomizeSeats(state, ctx);
+      state.drawPile = shuffleInPlace(state, createDeck());
+      // New matches always begin with the player now occupying seat 1.
+      beginRound(state, ctx, state.players[0].id);
       break;
     }
     case "NEXT_ROUND": {
@@ -1030,6 +1068,9 @@ export function getLegalActions(state, playerId) {
   }
   if (state.phase === "betweenRounds" && state.hostId === playerId) {
     return [{ type: "NEXT_ROUND" }];
+  }
+  if (state.phase === "finished" && state.status === "finished" && state.hostId === playerId) {
+    return [{ type: "RESTART_GAME" }];
   }
   if (state.phase === "turn" && state.currentPlayerId === playerId && player.roundStatus === "playing" && !state.flow) {
     return [{ type: "FLIP" }, { type: "STAY" }];
